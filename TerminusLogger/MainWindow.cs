@@ -79,10 +79,7 @@ public sealed class MainWindow : Window
         ImGui.Separator();
 
         if (Toggle(config.Recording ? "Pause" : "Record", config.Recording))
-        {
-            config.Recording = !config.Recording;
-            config.Save();
-        }
+            plugin.SetRecording(!config.Recording);
         ImGui.SameLine();
         if (ImGui.Button("Snapshot")) plugin.SnapshotNow("manual");
         ImGui.SameLine();

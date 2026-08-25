@@ -3,7 +3,9 @@ using System.Text.Json;
 namespace TerminusLogger;
 
 /// <summary>
-/// Append-only writer, one file per character per UTC day.
+/// Append-only writer, one file per character per recording session. A session
+/// runs from Record to Pause, so no file is held open while recording is off and
+/// a finished one can be moved without stopping the plugin.
 ///
 /// This is the whole point of the plugin. The client's own chat log is a ring of
 /// fixed-size blocks whose index is positional -- file N always holds entries
@@ -23,6 +25,7 @@ public sealed class JsonlWriter : IDisposable
     private readonly object gate = new();
     private StreamWriter? writer;
     private string? openPath;
+    private string? session;
 
     public JsonlWriter(string root)
     {
@@ -32,20 +35,22 @@ public sealed class JsonlWriter : IDisposable
 
     public string Root => root;
 
-    private string PathFor(string cid, DateTimeOffset when)
+    private string PathFor(string cid)
     {
         var dir = Path.Combine(root, string.IsNullOrEmpty(cid) ? "unknown" : cid);
         Directory.CreateDirectory(dir);
-        return Path.Combine(dir, $"{when:yyyy-MM-dd}.jsonl");
+        return Path.Combine(dir, $"{session}.jsonl");
     }
 
     public void Write(Record record)
     {
-        var when = DateTimeOffset.FromUnixTimeSeconds(record.Timestamp).ToUniversalTime();
-        var path = PathFor(record.ContentId, when);
-
         lock (gate)
         {
+            // Stamped on the first line rather than when recording started, so a
+            // session that never writes leaves no empty file behind.
+            session ??= DateTime.UtcNow.ToString("yyyy-MM-dd'T'HHmmss'Z'");
+            var path = PathFor(record.ContentId);
+
             if (openPath != path)
             {
                 writer?.Flush();
@@ -62,7 +67,10 @@ public sealed class JsonlWriter : IDisposable
         }
     }
 
-    public void Dispose()
+    /// <summary>Ends the current session. Called on every Record/Pause flip:
+    /// closing is what frees the finished file, and the next line opens a new
+    /// one.</summary>
+    public void Roll()
     {
         lock (gate)
         {
@@ -70,6 +78,9 @@ public sealed class JsonlWriter : IDisposable
             writer?.Dispose();
             writer = null;
             openPath = null;
+            session = null;
         }
     }
+
+    public void Dispose() => Roll();
 }

@@ -7,11 +7,13 @@ namespace TerminusLogger;
 
 public sealed class ConfigWindow : Window
 {
+    private readonly Plugin plugin;
     private readonly Configuration config;
     private ImRaii.ColorDisposable? theme;
 
     public ConfigWindow(Plugin plugin) : base("Terminus Logger settings###TerminusLoggerConfig")
     {
+        this.plugin = plugin;
         config = plugin.Config;
         Size = new Vector2(300, 0);
         SizeCondition = ImGuiCond.Always;
@@ -26,10 +28,7 @@ public sealed class ConfigWindow : Window
     {
         var recording = config.Recording;
         if (ImGui.Checkbox("Record", ref recording))
-        {
-            config.Recording = recording;
-            config.Save();
-        }
+            plugin.SetRecording(recording);
 
         var chat = config.CaptureChat;
         if (ImGui.Checkbox("Capture chat", ref chat))

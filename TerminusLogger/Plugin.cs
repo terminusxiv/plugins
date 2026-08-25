@@ -102,6 +102,15 @@ public sealed class Plugin : IDalamudPlugin
 
     public void SnapshotNow(string reason) => Snapshot(reason);
 
+    /// <summary>The Record/Pause switch, and the only way to flip it: each flip
+    /// closes the current file, so one file is one unbroken run of recording.</summary>
+    public void SetRecording(bool on)
+    {
+        Config.Recording = on;
+        Config.Save();
+        writer.Roll();
+    }
+
     public void ToggleConfigUi() => settings.Toggle();
 
     public void OpenLogFolder() => System.Diagnostics.Process.Start(
