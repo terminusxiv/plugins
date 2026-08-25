@@ -57,13 +57,15 @@ public sealed class MainWindow : Window
         .Push(ImGuiCol.TitleBgActive, TitleBg)
         .Push(ImGuiCol.TitleBgCollapsed, TitleBg);
 
-    public override void PostDraw() => titleColors?.Dispose();
+    public override void PostDraw()
+    {
+        titleColors?.Dispose();
+        DrawTitleBarStatus();
+    }
 
     public override void Draw()
     {
         var s = plugin.Status;
-
-        DrawTitleBarStatus();
 
         if (s.LoggedIn)
         {
@@ -112,11 +114,16 @@ public sealed class MainWindow : Window
     /// <summary>
     /// Draws the recording pill into the title bar, beside the window name.
     /// Dalamud's Window exposes no title-bar content hook -- TitleBarButtons is
-    /// icon-only -- so this paints onto the title bar directly, which needs the
-    /// clip rect widened because Draw() runs clipped to the content region.
+    /// icon-only -- so this paints onto the title bar directly. It runs from
+    /// PostDraw against the window found by name rather than from Draw(), which
+    /// Dalamud skips while the window is collapsed and only the bar is left.
     /// </summary>
     private void DrawTitleBarStatus()
     {
+        var window = ImGuiP.FindWindowByName(WindowName);
+        if (window.IsNull) return;
+
+        var rect = window.TitleBarRect();
         var live = config.Recording;
         var color = ImGui.GetColorU32(live ? Green : Grey);
         var label = live ? "Recording" : "Paused";
@@ -127,21 +134,37 @@ public sealed class MainWindow : Window
         var radius = 3.5f * scale;
         var gap = 5 * scale;
 
+        var dotWidth = pad.X * 2 + radius * 2;
         var size = new Vector2(
-            pad.X * 2 + radius * 2 + gap + ImGui.CalcTextSize(label).X,
+            dotWidth + gap + ImGui.CalcTextSize(label).X,
             ImGui.GetFontSize() + pad.Y * 2);
 
         var titleWidth = ImGui.CalcTextSize(WindowName.Split("###")[0]).X;
-        var titleHeight = ImGui.GetFontSize() + style.FramePadding.Y * 2;
-        var pos = ImGui.GetWindowPos() + new Vector2(
-            style.FramePadding.X + titleWidth + style.ItemSpacing.X,
-            (titleHeight - size.Y) * 0.5f);
+        var pos = new Vector2(
+            rect.Min.X + style.FramePadding.X + titleWidth + style.ItemSpacing.X,
+            rect.Min.Y + (rect.Max.Y - rect.Min.Y - size.Y) * 0.5f);
 
-        var dl = ImGui.GetWindowDrawList();
-        dl.PushClipRectFullScreen();
-        dl.AddRectFilled(pos, pos + size, ImGui.GetColorU32(BadgeBg), size.Y * 0.5f);
+        // The title bar buttons are painted over the pill rather than clipping
+        // it, so narrow to the dot and then drop it entirely rather than run
+        // underneath them.
+        var limit = TitleBarButtonsLeft(rect.Max.X) - style.ItemInnerSpacing.X;
+        if (pos.X + size.X > limit)
+        {
+            size.X = dotWidth;
+            label = string.Empty;
+        }
+        if (pos.X + size.X > limit) return;
+
+        var dl = window.DrawList;
+        dl.PushClipRect(rect.Min, rect.Max, false);
+        // Without the label there is nothing for the pill to hold, so the dot
+        // stands on its own rather than in an otherwise empty box.
+        if (label.Length > 0)
+        {
+            dl.AddRectFilled(pos, pos + size, ImGui.GetColorU32(BadgeBg), size.Y * 0.5f);
+            dl.AddText(pos + new Vector2(pad.X + radius * 2 + gap, pad.Y), color, label);
+        }
         dl.AddCircleFilled(pos + new Vector2(pad.X + radius, size.Y * 0.5f), radius, color);
-        dl.AddText(pos + new Vector2(pad.X + radius * 2 + gap, pad.Y), color, label);
         dl.PopClipRect();
     }
 
@@ -160,6 +183,22 @@ public sealed class MainWindow : Window
             .Push(ImGuiCol.Text, Grey);
 
         return ImGui.CollapsingHeader(label);
+    }
+
+    /// <summary>Left edge of Dalamud's title bar button strip, per the layout in
+    /// WindowHost.DrawTitleBarButtons: one font-size square per button,
+    /// ItemInnerSpacing apart, right to left after the native close and collapse
+    /// buttons. Dalamud adds its own overflow button, which is why our own count
+    /// covers the gaps rather than the squares.</summary>
+    private float TitleBarButtonsLeft(float right)
+    {
+        var style = ImGui.GetStyle();
+        var pitch = ImGui.GetFontSize() + style.ItemInnerSpacing.X;
+        var buttons = TitleBarButtons.Count + (ShowCloseButton ? 1 : 0) +
+                      (!Flags.HasFlag(ImGuiWindowFlags.NoCollapse) &&
+                       style.WindowMenuButtonPosition == ImGuiDir.Right ? 1 : 0);
+
+        return right - (buttons * pitch) - ImGui.GetFontSize();
     }
 
     /// <summary>A rounded, non-interactive tag. Drawn rather than built from a
