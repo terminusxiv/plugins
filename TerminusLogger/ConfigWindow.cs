@@ -1,5 +1,6 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
 
 namespace TerminusLogger;
@@ -7,6 +8,7 @@ namespace TerminusLogger;
 public sealed class ConfigWindow : Window
 {
     private readonly Configuration config;
+    private ImRaii.ColorDisposable? theme;
 
     public ConfigWindow(Plugin plugin) : base("Terminus Logger settings###TerminusLoggerConfig")
     {
@@ -15,6 +17,10 @@ public sealed class ConfigWindow : Window
         SizeCondition = ImGuiCond.Always;
         Flags = ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.AlwaysAutoResize;
     }
+
+    public override void PreDraw() => theme = Theme.Push();
+
+    public override void PostDraw() => theme?.Dispose();
 
     public override void Draw()
     {

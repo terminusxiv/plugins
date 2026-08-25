@@ -9,18 +9,9 @@ namespace TerminusLogger;
 
 public sealed class MainWindow : Window
 {
-    private static readonly Vector4 Accent = new(0.95f, 0.55f, 0.20f, 1f);
-    private static readonly Vector4 Green = new(0.35f, 0.80f, 0.45f, 1f);
-    private static readonly Vector4 Grey = new(0.61f, 0.64f, 0.69f, 1f);
-    private static readonly Vector4 BadgeBg = new(0.18f, 0.19f, 0.21f, 1f);
-    private static readonly Vector4 TitleBg = new(0.10f, 0.10f, 0.10f, 1f);
-    private static readonly Vector4 Transparent = new(0f, 0f, 0f, 0f);
-    private static readonly Vector4 HeaderHover = new(0.88f, 0.88f, 0.88f, 0.06f);
-    private static readonly Vector4 HeaderActive = new(0.88f, 0.88f, 0.88f, 0.09f);
-
     private readonly Plugin plugin;
     private readonly Configuration config;
-    private ImRaii.ColorDisposable? titleColors;
+    private ImRaii.ColorDisposable? theme;
 
     // The leading spaces reserve room for the icon, which cannot be part of the
     // title: the title bar is drawn with the default font, and FontAwesome lives
@@ -50,20 +41,12 @@ public sealed class MainWindow : Window
         });
     }
 
-    /// <summary>
-    /// Repaints the title bar, which the Dalamud style leaves red. Pushed here
-    /// rather than in Draw() because the title bar is painted by Begin(), which
-    /// has already run by the time Draw() is called.
-    /// </summary>
-    public override void PreDraw() => titleColors = ImRaii
-        .PushColor(ImGuiCol.TitleBg, TitleBg)
-        .Push(ImGuiCol.TitleBgActive, TitleBg)
-        .Push(ImGuiCol.TitleBgCollapsed, TitleBg);
+    public override void PreDraw() => theme = Theme.Push();
 
     public override void PostDraw()
     {
-        titleColors?.Dispose();
         DrawTitleBar();
+        theme?.Dispose();
     }
 
     public override void Draw()
@@ -74,9 +57,9 @@ public sealed class MainWindow : Window
         {
             ImGui.Text(s.Name);
             ImGui.SameLine();
-            Badge(s.Job, Accent);
+            Badge(s.Job, Theme.Accent);
             ImGui.SameLine();
-            Badge($"Lv {s.Level}", Accent);
+            Badge($"Lv {s.Level}", Theme.Accent);
         }
         else
         {
@@ -84,12 +67,12 @@ public sealed class MainWindow : Window
         }
 
         ImGui.Spacing();
-        Badge($"{s.Snapshots} snapshots", Grey);
+        Badge($"{s.Snapshots} snapshots", Theme.Muted);
         ImGui.SameLine();
-        Badge($"{s.Chats} chat", Grey);
+        Badge($"{s.Chats} chat", Theme.Muted);
 
         ImGui.Spacing();
-        using (ImRaii.PushColor(ImGuiCol.PlotHistogram, config.Recording ? Accent : Grey))
+        using (ImRaii.PushColor(ImGuiCol.PlotHistogram, config.Recording ? Theme.Accent : Theme.Muted))
             ImGui.ProgressBar(s.SinceSnapshotFraction, new Vector2(-1, 3), string.Empty);
         ImGui.TextDisabled(s.LastSnapshot is null ? "no snapshot yet" : $"last {s.LastSnapshot}");
 
@@ -129,7 +112,7 @@ public sealed class MainWindow : Window
         var rect = window.TitleBarRect();
         var barHeight = rect.Max.Y - rect.Min.Y;
         var live = config.Recording;
-        var color = ImGui.GetColorU32(live ? Green : Grey);
+        var color = ImGui.GetColorU32(live ? Theme.Green : Theme.Muted);
         var label = live ? "Recording" : "Paused";
 
         var style = ImGui.GetStyle();
@@ -173,7 +156,7 @@ public sealed class MainWindow : Window
             // stands on its own rather than in an otherwise empty box.
             if (label.Length > 0)
             {
-                dl.AddRectFilled(pos, pos + size, ImGui.GetColorU32(BadgeBg), size.Y * 0.5f);
+                dl.AddRectFilled(pos, pos + size, ImGui.GetColorU32(Theme.Chip), size.Y * 0.5f);
                 dl.AddText(pos + new Vector2(pad.X + radius * 2 + gap, pad.Y), color, label);
             }
             dl.AddCircleFilled(pos + new Vector2(pad.X + radius, size.Y * 0.5f), radius, color);
@@ -190,11 +173,7 @@ public sealed class MainWindow : Window
         var style = ImGui.GetStyle();
         using var padding = ImRaii.PushStyle(ImGuiStyleVar.FramePadding,
             new Vector2(style.FramePadding.X, 4 * ImGuiHelpers.GlobalScale));
-        using var colors = ImRaii
-            .PushColor(ImGuiCol.Header, Transparent)
-            .Push(ImGuiCol.HeaderHovered, HeaderHover)
-            .Push(ImGuiCol.HeaderActive, HeaderActive)
-            .Push(ImGuiCol.Text, Grey);
+        using var colors = ImRaii.PushColor(ImGuiCol.Text, Theme.Muted);
 
         return ImGui.CollapsingHeader(label);
     }
@@ -224,14 +203,14 @@ public sealed class MainWindow : Window
         var pos = ImGui.GetCursorScreenPos();
 
         var dl = ImGui.GetWindowDrawList();
-        dl.AddRectFilled(pos, pos + size, ImGui.GetColorU32(BadgeBg), size.Y * 0.5f);
+        dl.AddRectFilled(pos, pos + size, ImGui.GetColorU32(Theme.Chip), size.Y * 0.5f);
         dl.AddText(pos + pad, ImGui.GetColorU32(text), label);
         ImGui.Dummy(size);
     }
 
     private static bool Toggle(string label, bool active)
     {
-        using var accent = ImRaii.PushColor(ImGuiCol.Button, Accent, active);
+        using var accent = ImRaii.PushColor(ImGuiCol.Button, Theme.Accent, active);
         return ImGui.Button(label);
     }
 }
