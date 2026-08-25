@@ -144,7 +144,7 @@ public sealed class Plugin : IDalamudPlugin
         if (!Config.Recording) return;
         var snap = StateReader.Read(reason);
         if (snap is null) return;
-        Emit(Envelope("snapshot") with { Snapshot = snap }, $"snapshot ({reason})");
+        Emit(Envelope("snapshot") with { Data = snap }, $"snapshot ({reason})");
         snapshots++;
         lastSnapshot = DateTime.UtcNow;
     }
@@ -154,7 +154,7 @@ public sealed class Plugin : IDalamudPlugin
     private void OnTerritoryChanged(uint territory)
     {
         if (!Config.Recording) return;
-        Emit(Envelope("zone") with { Zone = new ZoneChange { Territory = territory } }, $"zone {territory}");
+        Emit(Envelope("zone") with { Data = new { territory } }, $"zone {territory}");
         Snapshot("zone");
     }
 
@@ -163,7 +163,7 @@ public sealed class Plugin : IDalamudPlugin
         if (!Config.Recording || !Config.CaptureChat) return;
         Emit(Envelope("chat") with
         {
-            Chat = new ChatLine
+            Data = new ChatLine
             {
                 Type = (ushort)message.LogKind,
                 Source = (ushort)message.SourceKind,

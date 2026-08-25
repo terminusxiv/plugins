@@ -9,7 +9,7 @@ namespace TerminusLogger;
 /// </summary>
 public sealed record Record
 {
-    public const int CurrentSchema = 3;
+    public const int CurrentSchema = 4;
 
     [JsonPropertyName("v")]      public int Schema { get; init; } = CurrentSchema;
     [JsonPropertyName("kind")]   public string Kind { get; init; } = "";
@@ -18,14 +18,11 @@ public sealed record Record
     [JsonPropertyName("name")]   public string? Name { get; init; }
     [JsonPropertyName("world")]  public string? World { get; init; }
 
-    [JsonPropertyName("snapshot"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Snapshot? Snapshot { get; init; }
-
-    [JsonPropertyName("chat"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ChatLine? Chat { get; init; }
-
-    [JsonPropertyName("zone"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public ZoneChange? Zone { get; init; }
+    /// Shape is whatever <see cref="Kind"/> names. One slot rather than one
+    /// nullable property per kind, so a new event costs a call site and nothing
+    /// here.
+    [JsonPropertyName("data"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public object? Data { get; init; }
 }
 
 /// <summary>
@@ -77,9 +74,4 @@ public sealed class ChatLine
     /// Whether another plugin rewrote the line before we saw it. The raw fields
     /// hold the original either way; this says whether the rendered chat differed.
     [JsonPropertyName("modified")]   public bool Modified { get; init; }
-}
-
-public sealed class ZoneChange
-{
-    [JsonPropertyName("territory")] public uint Territory { get; init; }
 }
