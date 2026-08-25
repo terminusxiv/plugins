@@ -23,6 +23,44 @@ namespace TerminusLogger;
 /// </summary>
 public sealed class GameEvents : IDisposable
 {
+    /// <summary>Every kind the plugin can emit, in the order the settings list
+    /// shows them. Declared rather than discovered so a kind can be muted before
+    /// it has ever fired; anything missing here still appears once it does, so
+    /// forgetting an entry costs ordering rather than visibility.</summary>
+    public static readonly string[] Kinds =
+    [
+        "snapshot",
+        "zone",
+        "zone_init",
+        "instance",
+        "map",
+        "logout",
+
+        "level",
+        "job",
+        "unlock",
+
+        "cfpop",
+        "duty_start",
+        "duty_end",
+        "duty_wipe",
+        "duty_restart",
+        "pvp",
+
+        "chat",
+        "log",
+        "condition",
+        "flytext",
+
+        "inventory",
+        "market_buy",
+
+        "toast",
+        "toast_quest",
+        "toast_error",
+        "gameconfig",
+    ];
+
     private readonly Plugin plugin;
 
     public GameEvents(Plugin plugin)

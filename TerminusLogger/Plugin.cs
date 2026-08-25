@@ -40,9 +40,8 @@ public sealed class Plugin : IDalamudPlugin
     private readonly Dictionary<string, long> seen = new();
 
     private DateTime lastSnapshot = DateTime.MinValue;
-    private long snapshots;
-    private long chats;
-    private long events;
+    private long records;
+    private long filtered;
 
     public Plugin()
     {
@@ -110,7 +109,7 @@ public sealed class Plugin : IDalamudPlugin
                 loaded ? PlayerState.CharacterName : "",
                 loaded ? PlayerState.ClassJob.Value.Abbreviation.ExtractText() : "",
                 loaded ? PlayerState.Level : 0,
-                snapshots, chats, events,
+                records, filtered,
                 lastSnapshot == DateTime.MinValue ? null : lastSnapshot.ToLocalTime().ToString("HH:mm:ss"),
                 fraction);
         }
@@ -120,17 +119,21 @@ public sealed class Plugin : IDalamudPlugin
 
     /// One line per event kind: the kind names the shape of <paramref name="data"/>,
     /// so a new event costs a call rather than a field on Record.
-    internal void Track(string kind, object? data)
+    internal void Track(string kind, object? data, string? note = null)
     {
         if (!Config.Recording) return;
 
         // Counted before the filter: a muted kind still has to prove it fires
         // and what it carries, which is the whole point of keeping it hooked.
         seen[kind] = seen.GetValueOrDefault(kind) + 1;
-        if (Config.MutedKinds.Contains(kind)) return;
+        if (Config.MutedKinds.Contains(kind))
+        {
+            filtered++;
+            return;
+        }
 
-        Emit(Envelope(kind) with { Data = data }, kind);
-        events++;
+        Emit(Envelope(kind) with { Data = data }, note ?? kind);
+        records++;
     }
 
     /// <summary>The Record/Pause switch, and the only way to flip it: each flip
@@ -175,8 +178,7 @@ public sealed class Plugin : IDalamudPlugin
         if (!Config.Recording) return;
         var snap = StateReader.Read(reason);
         if (snap is null) return;
-        Emit(Envelope("snapshot") with { Data = snap }, $"snapshot ({reason})");
-        snapshots++;
+        Track("snapshot", snap, $"snapshot ({reason})");
         lastSnapshot = DateTime.UtcNow;
     }
 
@@ -184,35 +186,29 @@ public sealed class Plugin : IDalamudPlugin
 
     private void OnTerritoryChanged(uint territory)
     {
-        if (!Config.Recording) return;
-        Emit(Envelope("zone") with { Data = new { territory } }, $"zone {territory}");
+        Track("zone", new { territory }, $"zone {territory}");
         Snapshot("zone");
     }
 
     private void OnChat(IHandleableChatMessage message)
     {
-        if (!Config.Recording || !Config.CaptureChat) return;
-        Emit(Envelope("chat") with
+        Track("chat", new ChatLine
         {
-            Data = new ChatLine
-            {
-                Type = (ushort)message.LogKind,
-                Source = (ushort)message.SourceKind,
-                Target = (ushort)message.TargetKind,
-                // Original, not the possibly rewritten Message: plugins edit chat
-                // in flight, and the log should hold what the game said.
-                Raw = Convert.ToBase64String(message.OriginalMessage.Data.Span),
-                RawSender = Convert.ToBase64String(message.OriginalSender.Data.Span),
-                Modified = message.MessageModified || message.SenderModified,
-            },
+            Type = (ushort)message.LogKind,
+            Source = (ushort)message.SourceKind,
+            Target = (ushort)message.TargetKind,
+            // Original, not the possibly rewritten Message: plugins edit chat
+            // in flight, and the log should hold what the game said.
+            Raw = Convert.ToBase64String(message.OriginalMessage.Data.Span),
+            RawSender = Convert.ToBase64String(message.OriginalSender.Data.Span),
+            Modified = message.MessageModified || message.SenderModified,
             // Rendered only for the RECENT feed, which is a window, not a record.
         }, message.Message.TextValue);
-        chats++;
     }
 
     private void OnUpdate(IFramework _)
     {
-        dtr.Update(snapshots + chats + events);
+        dtr.Update(records);
         if (!Config.Recording || !PlayerState.IsLoaded) return;
         if ((DateTime.UtcNow - lastSnapshot).TotalMinutes >= Config.SnapshotMinutes)
             Snapshot("periodic");
@@ -221,4 +217,4 @@ public sealed class Plugin : IDalamudPlugin
 
 public readonly record struct Status(
     bool LoggedIn, string Name, string Job, int Level,
-    long Snapshots, long Chats, long Events, string? LastSnapshot, float SinceSnapshotFraction);
+    long Records, long Filtered, string? LastSnapshot, float SinceSnapshotFraction);

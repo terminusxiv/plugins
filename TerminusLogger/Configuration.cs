@@ -14,7 +14,6 @@ public sealed class Configuration : IPluginConfiguration
     public HashSet<string> MutedKinds { get; set; } = new();
 
     public bool ShowDtr { get; set; } = true;
-    public bool CaptureChat { get; set; } = true;
     public int SnapshotMinutes { get; set; } = 5;
 
     public void Save() => Plugin.PluginInterface.SavePluginConfig(this);

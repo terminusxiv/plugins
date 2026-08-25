@@ -30,17 +30,6 @@ public sealed class ConfigWindow : Window
         if (ImGui.Checkbox("Record", ref recording))
             plugin.SetRecording(recording);
 
-        var chat = config.CaptureChat;
-        if (ImGui.Checkbox("Capture chat", ref chat))
-        {
-            config.CaptureChat = chat;
-            config.Save();
-        }
-        ImGui.SameLine();
-        ImGui.TextDisabled("(?)");
-        if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("Off records only snapshots — far smaller files.");
-
         var showDtr = config.ShowDtr;
         if (ImGui.Checkbox("Server info bar", ref showDtr))
         {
@@ -59,18 +48,16 @@ public sealed class ConfigWindow : Window
         DrawKinds();
     }
 
-    /// <summary>The event kinds this session has actually produced, discovered as
-    /// they arrive rather than listed here, so the list is what this character
-    /// really generates. The count keeps rising while a kind is unticked, which
-    /// is how a noisy one gives itself away without being written.</summary>
+    /// <summary>What gets written, one row per kind. The roster comes from
+    /// GameEvents.Kinds so a kind can be unticked before it has ever fired, with
+    /// anything unlisted appended once it does. The count rises whether or not
+    /// the kind is written, which is how a noisy one gives itself away.</summary>
     private void DrawKinds()
     {
-        if (plugin.Seen.Count == 0) return;
-
         ImGui.Spacing();
-        if (!ImGui.CollapsingHeader($"EVENTS ({plugin.Seen.Count})")) return;
+        if (!ImGui.CollapsingHeader("EVENTS")) return;
 
-        foreach (var (kind, count) in plugin.Seen.OrderBy(k => k.Key))
+        foreach (var kind in GameEvents.Kinds.Concat(plugin.Seen.Keys.Except(GameEvents.Kinds)))
         {
             var write = !config.MutedKinds.Contains(kind);
             if (ImGui.Checkbox(kind, ref write))
@@ -80,8 +67,11 @@ public sealed class ConfigWindow : Window
                 config.Save();
             }
 
-            ImGui.SameLine();
-            ImGui.TextDisabled($"{count}");
+            if (plugin.Seen.TryGetValue(kind, out var count))
+            {
+                ImGui.SameLine();
+                ImGui.TextDisabled($"{count}");
+            }
         }
     }
 }

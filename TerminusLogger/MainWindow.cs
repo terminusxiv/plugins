@@ -67,11 +67,9 @@ public sealed class MainWindow : Window
         }
 
         ImGui.Spacing();
-        Badge($"{s.Snapshots} snapshots", Theme.Muted);
+        Badge($"{s.Records} records", Theme.Muted);
         ImGui.SameLine();
-        Badge($"{s.Chats} chat", Theme.Muted);
-        ImGui.SameLine();
-        Badge($"{s.Events} events", Theme.Muted);
+        Badge($"{s.Filtered} filtered", Theme.Muted);
 
         ImGui.Spacing();
         using (ImRaii.PushColor(ImGuiCol.PlotHistogram, config.Recording ? Theme.Accent : Theme.Muted))
