@@ -152,16 +152,19 @@ public sealed class Plugin : IDalamudPlugin
     private void OnChat(IHandleableChatMessage message)
     {
         if (!Config.Recording || !Config.CaptureChat) return;
-        var text = message.Message.TextValue;
         Emit(Envelope("chat") with
         {
             Chat = new ChatLine
             {
                 Type = (ushort)message.LogKind,
-                Sender = message.Sender.TextValue,
-                Text = text,
+                // Original, not the possibly rewritten Message: plugins edit chat
+                // in flight, and the log should hold what the game said.
+                Raw = Convert.ToBase64String(message.OriginalMessage.Data.Span),
+                RawSender = Convert.ToBase64String(message.OriginalSender.Data.Span),
+                Modified = message.MessageModified || message.SenderModified,
             },
-        }, text);
+            // Rendered only for the RECENT feed, which is a window, not a record.
+        }, message.Message.TextValue);
         chats++;
     }
 

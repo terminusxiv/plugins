@@ -9,7 +9,7 @@ namespace TerminusLogger;
 /// </summary>
 public sealed record Record
 {
-    public const int CurrentSchema = 1;
+    public const int CurrentSchema = 2;
 
     [JsonPropertyName("v")]      public int Schema { get; init; } = CurrentSchema;
     [JsonPropertyName("kind")]   public string Kind { get; init; } = "";
@@ -53,11 +53,22 @@ public sealed class Snapshot
     [JsonPropertyName("exp")] public Dictionary<string, int> Exp { get; init; } = new();
 }
 
+/// <summary>
+/// A chat line as the game emitted it. Message and sender are base64 of the
+/// encoded SeString rather than rendered text: TextValue keeps only what a
+/// reader would see and discards the payloads behind item, player and map links
+/// -- the item id, the speaker's home world, the map's territory and raw
+/// coordinates. Rendering is reversible, discarding is not.
+/// </summary>
 public sealed class ChatLine
 {
-    [JsonPropertyName("type")]   public ushort Type { get; init; }
-    [JsonPropertyName("sender")] public string Sender { get; init; } = "";
-    [JsonPropertyName("text")]   public string Text { get; init; } = "";
+    [JsonPropertyName("type")]       public ushort Type { get; init; }
+    [JsonPropertyName("raw")]        public string Raw { get; init; } = "";
+    [JsonPropertyName("raw_sender")] public string RawSender { get; init; } = "";
+
+    /// Whether another plugin rewrote the line before we saw it. The raw fields
+    /// hold the original either way; this says whether the rendered chat differed.
+    [JsonPropertyName("modified")]   public bool Modified { get; init; }
 }
 
 public sealed class ZoneChange
