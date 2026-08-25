@@ -15,6 +15,14 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static IClientState ClientState { get; private set; } = null!;
     [PluginService] internal static IDataManager DataManager { get; private set; } = null!;
     [PluginService] internal static IChatGui ChatGui { get; private set; } = null!;
+    [PluginService] internal static IDutyState DutyState { get; private set; } = null!;
+    [PluginService] internal static IUnlockState UnlockState { get; private set; } = null!;
+    [PluginService] internal static IGameInventory GameInventory { get; private set; } = null!;
+    [PluginService] internal static ICondition Condition { get; private set; } = null!;
+    [PluginService] internal static IToastGui ToastGui { get; private set; } = null!;
+    [PluginService] internal static IFlyTextGui FlyTextGui { get; private set; } = null!;
+    [PluginService] internal static IMarketBoard MarketBoard { get; private set; } = null!;
+    [PluginService] internal static IGameConfig GameConfig { get; private set; } = null!;
     [PluginService] internal static IFramework Framework { get; private set; } = null!;
     [PluginService] internal static ICommandManager Commands { get; private set; } = null!;
     [PluginService] internal static IDtrBar DtrBar { get; private set; } = null!;
@@ -27,11 +35,13 @@ public sealed class Plugin : IDalamudPlugin
     private readonly ConfigWindow settings;
     private readonly JsonlWriter writer;
     private readonly DtrEntry dtr;
+    private readonly GameEvents gameEvents;
     private readonly Queue<string> recent = new();
 
     private DateTime lastSnapshot = DateTime.MinValue;
     private long snapshots;
     private long chats;
+    private long events;
 
     public Plugin()
     {
@@ -43,6 +53,7 @@ public sealed class Plugin : IDalamudPlugin
         windows.AddWindow(main);
         windows.AddWindow(settings);
         dtr = new DtrEntry(DtrBar, Config, main.Toggle);
+        gameEvents = new GameEvents(this);
 
         Commands.AddHandler("/tlogger", new CommandInfo((_, _) => main.Toggle())
         {
@@ -76,6 +87,7 @@ public sealed class Plugin : IDalamudPlugin
 
         Commands.RemoveHandler("/tlogger");
         windows.RemoveAllWindows();
+        gameEvents.Dispose();
         dtr.Dispose();
         writer.Dispose();
     }
@@ -94,13 +106,22 @@ public sealed class Plugin : IDalamudPlugin
                 loaded ? PlayerState.CharacterName : "",
                 loaded ? PlayerState.ClassJob.Value.Abbreviation.ExtractText() : "",
                 loaded ? PlayerState.Level : 0,
-                snapshots, chats,
+                snapshots, chats, events,
                 lastSnapshot == DateTime.MinValue ? null : lastSnapshot.ToLocalTime().ToString("HH:mm:ss"),
                 fraction);
         }
     }
 
     public void SnapshotNow(string reason) => Snapshot(reason);
+
+    /// One line per event kind: the kind names the shape of <paramref name="data"/>,
+    /// so a new event costs a call rather than a field on Record.
+    internal void Track(string kind, object? data)
+    {
+        if (!Config.Recording) return;
+        Emit(Envelope(kind) with { Data = data }, kind);
+        events++;
+    }
 
     /// <summary>The Record/Pause switch, and the only way to flip it: each flip
     /// closes the current file, so one file is one unbroken run of recording.</summary>
@@ -181,7 +202,7 @@ public sealed class Plugin : IDalamudPlugin
 
     private void OnUpdate(IFramework _)
     {
-        dtr.Update(snapshots + chats);
+        dtr.Update(snapshots + chats + events);
         if (!Config.Recording || !PlayerState.IsLoaded) return;
         if ((DateTime.UtcNow - lastSnapshot).TotalMinutes >= Config.SnapshotMinutes)
             Snapshot("periodic");
@@ -190,4 +211,4 @@ public sealed class Plugin : IDalamudPlugin
 
 public readonly record struct Status(
     bool LoggedIn, string Name, string Job, int Level,
-    long Snapshots, long Chats, string? LastSnapshot, float SinceSnapshotFraction);
+    long Snapshots, long Chats, long Events, string? LastSnapshot, float SinceSnapshotFraction);
