@@ -10,11 +10,16 @@ public sealed class MainWindow : Window
 {
     private static readonly Vector4 Accent = new(0.95f, 0.55f, 0.20f, 1f);
     private static readonly Vector4 Green = new(0.35f, 0.80f, 0.45f, 1f);
-    private static readonly Vector4 Grey = new(0.55f, 0.57f, 0.60f, 1f);
+    private static readonly Vector4 Grey = new(0.61f, 0.64f, 0.69f, 1f);
     private static readonly Vector4 BadgeBg = new(0.18f, 0.19f, 0.21f, 1f);
+    private static readonly Vector4 TitleBg = new(0.10f, 0.10f, 0.10f, 1f);
+    private static readonly Vector4 Transparent = new(0f, 0f, 0f, 0f);
+    private static readonly Vector4 HeaderHover = new(0.88f, 0.88f, 0.88f, 0.06f);
+    private static readonly Vector4 HeaderActive = new(0.88f, 0.88f, 0.88f, 0.09f);
 
     private readonly Plugin plugin;
     private readonly Configuration config;
+    private ImRaii.ColorDisposable? titleColors;
 
     public MainWindow(Plugin plugin) : base($"XIVProgress v{plugin.Version}###XIVProgressMain")
     {
@@ -32,6 +37,18 @@ public sealed class MainWindow : Window
             MaximumSize = new Vector2(float.MaxValue, float.MaxValue),
         };
     }
+
+    /// <summary>
+    /// Repaints the title bar, which the Dalamud style leaves red. Pushed here
+    /// rather than in Draw() because the title bar is painted by Begin(), which
+    /// has already run by the time Draw() is called.
+    /// </summary>
+    public override void PreDraw() => titleColors = ImRaii
+        .PushColor(ImGuiCol.TitleBg, TitleBg)
+        .Push(ImGuiCol.TitleBgActive, TitleBg)
+        .Push(ImGuiCol.TitleBgCollapsed, TitleBg);
+
+    public override void PostDraw() => titleColors?.Dispose();
 
     public override void Draw()
     {
@@ -76,10 +93,7 @@ public sealed class MainWindow : Window
         ImGui.SameLine();
         if (ImGui.Button("Settings")) plugin.ToggleConfigUi();
 
-        // TreeNodeEx rather than CollapsingHeader: the latter is the same node
-        // with Framed set, and the frame is the grey bar we do not want.
-        if (ImGui.TreeNodeEx("RECENT", ImGuiTreeNodeFlags.NoTreePushOnOpen |
-                                       ImGuiTreeNodeFlags.SpanAvailWidth))
+        if (SectionHeader("RECENT"))
         {
             if (plugin.Recent.Count == 0)
                 ImGui.TextDisabled("nothing yet");
@@ -122,6 +136,23 @@ public sealed class MainWindow : Window
         dl.AddCircleFilled(pos + new Vector2(pad.X + radius, size.Y * 0.5f), radius, color);
         dl.AddText(pos + new Vector2(pad.X + radius * 2 + gap, pad.Y), color, label);
         dl.PopClipRect();
+    }
+
+    /// <summary>A collapsible section header. The grey bar is the Header colour
+    /// rather than the framing, so CollapsingHeader gives the taller row without
+    /// it. Only FramePadding.Y is overridden, leaving the label's indent alone.</summary>
+    private static bool SectionHeader(string label)
+    {
+        var style = ImGui.GetStyle();
+        using var padding = ImRaii.PushStyle(ImGuiStyleVar.FramePadding,
+            new Vector2(style.FramePadding.X, 4 * ImGuiHelpers.GlobalScale));
+        using var colors = ImRaii
+            .PushColor(ImGuiCol.Header, Transparent)
+            .Push(ImGuiCol.HeaderHovered, HeaderHover)
+            .Push(ImGuiCol.HeaderActive, HeaderActive)
+            .Push(ImGuiCol.Text, Grey);
+
+        return ImGui.CollapsingHeader(label);
     }
 
     /// <summary>A rounded, non-interactive tag. Drawn rather than built from a
