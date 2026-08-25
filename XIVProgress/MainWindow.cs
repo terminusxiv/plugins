@@ -1,5 +1,6 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
@@ -36,6 +37,14 @@ public sealed class MainWindow : Window
             MinimumSize = new Vector2(240, 140),
             MaximumSize = new Vector2(float.MaxValue, float.MaxValue),
         };
+
+        TitleBarButtons.Add(new TitleBarButton
+        {
+            Icon = FontAwesomeIcon.Cog,
+            IconOffset = new Vector2(1.5f, 1),
+            Click = _ => plugin.ToggleConfigUi(),
+            ShowTooltip = () => ImGui.SetTooltip("Settings"),
+        });
     }
 
     /// <summary>
@@ -90,8 +99,6 @@ public sealed class MainWindow : Window
         if (ImGui.Button("Snapshot")) plugin.SnapshotNow("manual");
         ImGui.SameLine();
         if (ImGui.Button("Folder")) plugin.OpenLogFolder();
-        ImGui.SameLine();
-        if (ImGui.Button("Settings")) plugin.ToggleConfigUi();
 
         if (SectionHeader("RECENT"))
         {
