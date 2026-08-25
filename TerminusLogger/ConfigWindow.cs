@@ -55,5 +55,33 @@ public sealed class ConfigWindow : Window
             config.SnapshotMinutes = minutes;
             config.Save();
         }
+
+        DrawKinds();
+    }
+
+    /// <summary>The event kinds this session has actually produced, discovered as
+    /// they arrive rather than listed here, so the list is what this character
+    /// really generates. The count keeps rising while a kind is unticked, which
+    /// is how a noisy one gives itself away without being written.</summary>
+    private void DrawKinds()
+    {
+        if (plugin.Seen.Count == 0) return;
+
+        ImGui.Spacing();
+        if (!ImGui.CollapsingHeader($"EVENTS ({plugin.Seen.Count})")) return;
+
+        foreach (var (kind, count) in plugin.Seen.OrderBy(k => k.Key))
+        {
+            var write = !config.MutedKinds.Contains(kind);
+            if (ImGui.Checkbox(kind, ref write))
+            {
+                if (write) config.MutedKinds.Remove(kind);
+                else config.MutedKinds.Add(kind);
+                config.Save();
+            }
+
+            ImGui.SameLine();
+            ImGui.TextDisabled($"{count}");
+        }
     }
 }

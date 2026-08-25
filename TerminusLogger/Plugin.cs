@@ -37,6 +37,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly DtrEntry dtr;
     private readonly GameEvents gameEvents;
     private readonly Queue<string> recent = new();
+    private readonly Dictionary<string, long> seen = new();
 
     private DateTime lastSnapshot = DateTime.MinValue;
     private long snapshots;
@@ -94,6 +95,9 @@ public sealed class Plugin : IDalamudPlugin
 
     public IReadOnlyCollection<string> Recent => recent;
 
+    /// Every kind this session has produced, with how many times, muted or not.
+    public IReadOnlyDictionary<string, long> Seen => seen;
+
     public Status Status
     {
         get
@@ -119,6 +123,12 @@ public sealed class Plugin : IDalamudPlugin
     internal void Track(string kind, object? data)
     {
         if (!Config.Recording) return;
+
+        // Counted before the filter: a muted kind still has to prove it fires
+        // and what it carries, which is the whole point of keeping it hooked.
+        seen[kind] = seen.GetValueOrDefault(kind) + 1;
+        if (Config.MutedKinds.Contains(kind)) return;
+
         Emit(Envelope(kind) with { Data = data }, kind);
         events++;
     }
