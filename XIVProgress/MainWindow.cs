@@ -22,7 +22,7 @@ public sealed class MainWindow : Window
     private readonly Configuration config;
     private ImRaii.ColorDisposable? titleColors;
 
-    public MainWindow(Plugin plugin) : base($"XIVProgress v{plugin.Version}###XIVProgressMain")
+    public MainWindow(Plugin plugin) : base("XIVProgress###XIVProgressMain")
     {
         this.plugin = plugin;
         config = plugin.Config;

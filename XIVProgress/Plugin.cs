@@ -21,9 +21,6 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static IPluginLog Log { get; private set; } = null!;
 
     public Configuration Config { get; }
-    // From the assembly, not PluginInterface.Manifest: a dev plugin's manifest
-    // carries no AssemblyVersion unless DalamudPackager wrote it.
-    public string Version => typeof(Plugin).Assembly.GetName().Version?.ToString(3) ?? "dev";
 
     private readonly WindowSystem windows = new("XIVProgress");
     private readonly MainWindow main;
