@@ -166,6 +166,8 @@ public sealed class Plugin : IDalamudPlugin
             Chat = new ChatLine
             {
                 Type = (ushort)message.LogKind,
+                Source = (ushort)message.SourceKind,
+                Target = (ushort)message.TargetKind,
                 // Original, not the possibly rewritten Message: plugins edit chat
                 // in flight, and the log should hold what the game said.
                 Raw = Convert.ToBase64String(message.OriginalMessage.Data.Span),

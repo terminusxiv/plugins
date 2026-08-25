@@ -9,7 +9,7 @@ namespace TerminusLogger;
 /// </summary>
 public sealed record Record
 {
-    public const int CurrentSchema = 2;
+    public const int CurrentSchema = 3;
 
     [JsonPropertyName("v")]      public int Schema { get; init; } = CurrentSchema;
     [JsonPropertyName("kind")]   public string Kind { get; init; } = "";
@@ -63,6 +63,14 @@ public sealed class Snapshot
 public sealed class ChatLine
 {
     [JsonPropertyName("type")]       public ushort Type { get; init; }
+
+    /// XivChatRelationKind for the acting and targeted entities. The kind says
+    /// only that an effect was gained or an action used; without these, whose
+    /// effect it was is recoverable solely by parsing the English sentence,
+    /// which is the same loss as storing rendered text.
+    [JsonPropertyName("src")]        public ushort Source { get; init; }
+    [JsonPropertyName("dst")]        public ushort Target { get; init; }
+
     [JsonPropertyName("raw")]        public string Raw { get; init; } = "";
     [JsonPropertyName("raw_sender")] public string RawSender { get; init; } = "";
 
