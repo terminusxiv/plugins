@@ -22,10 +22,10 @@ public sealed class MainWindow : Window
     private readonly Configuration config;
     private ImRaii.ColorDisposable? titleColors;
 
-    // The icon glyph goes straight into the title: Dalamud's default font merges
-    // the FontAwesome ranges, so the title bar renders it without a font push.
-    public MainWindow(Plugin plugin)
-        : base($"{FontAwesomeIcon.ClipboardList.ToIconString()} Logger###TerminusLoggerMain")
+    // The leading spaces reserve room for the icon, which cannot be part of the
+    // title: the title bar is drawn with the default font, and FontAwesome lives
+    // in a separate handle, so a glyph inlined here renders as the fallback.
+    public MainWindow(Plugin plugin) : base("    Logger###TerminusLoggerMain")
     {
         this.plugin = plugin;
         config = plugin.Config;
@@ -63,7 +63,7 @@ public sealed class MainWindow : Window
     public override void PostDraw()
     {
         titleColors?.Dispose();
-        DrawTitleBarStatus();
+        DrawTitleBar();
     }
 
     public override void Draw()
@@ -115,18 +115,19 @@ public sealed class MainWindow : Window
     }
 
     /// <summary>
-    /// Draws the recording pill into the title bar, beside the window name.
-    /// Dalamud's Window exposes no title-bar content hook -- TitleBarButtons is
-    /// icon-only -- so this paints onto the title bar directly. It runs from
-    /// PostDraw against the window found by name rather than from Draw(), which
-    /// Dalamud skips while the window is collapsed and only the bar is left.
+    /// Draws the icon and the recording pill into the title bar. Dalamud's Window
+    /// exposes no title-bar content hook -- TitleBarButtons is icon-only and right
+    /// aligned -- so this paints onto the title bar directly. It runs from PostDraw
+    /// against the window found by name rather than from Draw(), which Dalamud
+    /// skips while the window is collapsed and only the bar is left.
     /// </summary>
-    private void DrawTitleBarStatus()
+    private void DrawTitleBar()
     {
         var window = ImGuiP.FindWindowByName(WindowName);
         if (window.IsNull) return;
 
         var rect = window.TitleBarRect();
+        var barHeight = rect.Max.Y - rect.Min.Y;
         var live = config.Recording;
         var color = ImGui.GetColorU32(live ? Green : Grey);
         var label = live ? "Recording" : "Paused";
@@ -145,7 +146,17 @@ public sealed class MainWindow : Window
         var titleWidth = ImGui.CalcTextSize(WindowName.Split("###")[0]).X;
         var pos = new Vector2(
             rect.Min.X + style.FramePadding.X + titleWidth + style.ItemSpacing.X,
-            rect.Min.Y + (rect.Max.Y - rect.Min.Y - size.Y) * 0.5f);
+            rect.Min.Y + (barHeight - size.Y) * 0.5f);
+
+        var dl = window.DrawList;
+        dl.PushClipRect(rect.Min, rect.Max, false);
+
+        // Sized as Dalamud sizes its own title bar icons, so this one sits level
+        // with the gear and the overflow button opposite it.
+        var iconSize = ImGui.GetFontSize() * 0.8f;
+        dl.AddText(UiBuilder.IconFont, iconSize,
+            new Vector2(rect.Min.X + style.FramePadding.X, rect.Min.Y + (barHeight - iconSize) * 0.5f),
+            ImGui.GetColorU32(ImGuiCol.Text), FontAwesomeIcon.ClipboardList.ToIconString());
 
         // The title bar buttons are painted over the pill rather than clipping
         // it, so narrow to the dot and then drop it entirely rather than run
@@ -156,18 +167,18 @@ public sealed class MainWindow : Window
             size.X = dotWidth;
             label = string.Empty;
         }
-        if (pos.X + size.X > limit) return;
-
-        var dl = window.DrawList;
-        dl.PushClipRect(rect.Min, rect.Max, false);
-        // Without the label there is nothing for the pill to hold, so the dot
-        // stands on its own rather than in an otherwise empty box.
-        if (label.Length > 0)
+        if (pos.X + size.X <= limit)
         {
-            dl.AddRectFilled(pos, pos + size, ImGui.GetColorU32(BadgeBg), size.Y * 0.5f);
-            dl.AddText(pos + new Vector2(pad.X + radius * 2 + gap, pad.Y), color, label);
+            // Without the label there is nothing for the pill to hold, so the dot
+            // stands on its own rather than in an otherwise empty box.
+            if (label.Length > 0)
+            {
+                dl.AddRectFilled(pos, pos + size, ImGui.GetColorU32(BadgeBg), size.Y * 0.5f);
+                dl.AddText(pos + new Vector2(pad.X + radius * 2 + gap, pad.Y), color, label);
+            }
+            dl.AddCircleFilled(pos + new Vector2(pad.X + radius, size.Y * 0.5f), radius, color);
         }
-        dl.AddCircleFilled(pos + new Vector2(pad.X + radius, size.Y * 0.5f), radius, color);
+
         dl.PopClipRect();
     }
 
