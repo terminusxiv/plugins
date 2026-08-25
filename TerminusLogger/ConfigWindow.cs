@@ -2,13 +2,13 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Windowing;
 
-namespace XIVProgress;
+namespace TerminusLogger;
 
 public sealed class ConfigWindow : Window
 {
     private readonly Configuration config;
 
-    public ConfigWindow(Plugin plugin) : base("XIVProgress settings###XIVProgressConfig")
+    public ConfigWindow(Plugin plugin) : base("Terminus Logger settings###TerminusLoggerConfig")
     {
         config = plugin.Config;
         Size = new Vector2(300, 0);

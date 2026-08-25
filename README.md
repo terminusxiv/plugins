@@ -4,19 +4,19 @@ One folder per plugin. One flake. Nothing else.
 
 ```
 plugins/
-  flake.nix              devshell + one nix package per plugin
-  XIVProgress/
-    XIVProgress.csproj   9 lines
-    XIVProgress.json     plugin manifest
+  flake.nix                devshell + one nix package per plugin
+  TerminusLogger/
+    TerminusLogger.csproj  9 lines
+    TerminusLogger.json    plugin manifest
     *.cs
-    deps.json            NuGet lock for the nix build
+    deps.json              NuGet lock for the nix build
 ```
 
 ## Build
 
 ```bash
-nix build .#XIVProgress      # reproducible, pinned Dalamud
-nix develop                  # then: dotnet build XIVProgress
+nix build .#TerminusLogger   # reproducible, pinned Dalamud
+nix develop                  # then: dotnet build TerminusLogger
 ```
 
 `nix build` works because [Dalamud.NET.Sdk](https://www.nuget.org/packages/Dalamud.NET.Sdk)
@@ -29,7 +29,7 @@ Two first-run steps, both one-off:
 
 1. `nix build` fails with the real hash for `latest.zip` — paste it over
    `pkgs.lib.fakeHash` in `flake.nix`. Repeat whenever Dalamud updates.
-2. Generate the NuGet lock: `nix build .#XIVProgress.fetch-deps && ./result`.
+2. Generate the NuGet lock: `nix build .#TerminusLogger.fetch-deps && ./result`.
 
 `dotnet build` inside `nix develop` uses your **live** Dalamud instead — the
 version actually loading the plugin — which is what you want while iterating.
@@ -40,7 +40,7 @@ Dalamud does not scan for plugins; it loads an explicit list. Register the build
 output **once**:
 
 `/xlsettings` → **Experimental** → **Dev Plugin Locations** → add
-`~/scratch/ffxiv/plugins/XIVProgress/bin/Debug/XIVProgress.dll`
+`~/scratch/ffxiv/plugins/TerminusLogger/bin/Debug/TerminusLogger.dll`
 
 Enable **AutomaticReloading** on that entry and Dalamud reloads whenever the DLL
 changes — so from then on `dotnet build` is the entire edit-test loop. Pointing
@@ -90,4 +90,4 @@ that dalamud-distrib's `apiN/` folders do **not** track Dalamud major versions
 
 | Plugin | Status | What it does |
 |---|---|---|
-| [XIVProgress](XIVProgress/) | **never compiled** | Exports character progression state — per-class levels and banked EXP, quest and hunting-log completion, currencies, duty state, chat — as append-only JSONL, one file per character per day. Design in `../progress_tracking/PLUGIN.md`. |
+| [TerminusLogger](TerminusLogger/) | **loads in-game** | Exports character progression state — per-class levels and banked EXP, quest and hunting-log completion, currencies, duty state, chat — as append-only JSONL, one file per character per day. Design in `../progress_tracking/PLUGIN.md`. |

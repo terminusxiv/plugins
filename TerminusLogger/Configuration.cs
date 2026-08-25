@@ -1,6 +1,6 @@
 using Dalamud.Configuration;
 
-namespace XIVProgress;
+namespace TerminusLogger;
 
 [Serializable]
 public sealed class Configuration : IPluginConfiguration

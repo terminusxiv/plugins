@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace XIVProgress;
+namespace TerminusLogger;
 
 /// <summary>
 /// One line of the append-only log. Every record carries the schema version and

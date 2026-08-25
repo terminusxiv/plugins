@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace XIVProgress;
+namespace TerminusLogger;
 
 /// <summary>
 /// Append-only writer, one file per character per UTC day.

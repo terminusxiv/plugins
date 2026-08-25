@@ -1,6 +1,6 @@
 using Lumina.Excel.Sheets;
 
-namespace XIVProgress;
+namespace TerminusLogger;
 
 /// <summary>
 /// Reads absolute progression state through Dalamud's supported services.

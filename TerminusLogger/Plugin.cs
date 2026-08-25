@@ -6,7 +6,7 @@ using Dalamud.IoC;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 
-namespace XIVProgress;
+namespace TerminusLogger;
 
 public sealed class Plugin : IDalamudPlugin
 {
@@ -22,7 +22,7 @@ public sealed class Plugin : IDalamudPlugin
 
     public Configuration Config { get; }
 
-    private readonly WindowSystem windows = new("XIVProgress");
+    private readonly WindowSystem windows = new("TerminusLogger");
     private readonly MainWindow main;
     private readonly ConfigWindow settings;
     private readonly JsonlWriter writer;
@@ -44,9 +44,9 @@ public sealed class Plugin : IDalamudPlugin
         windows.AddWindow(settings);
         dtr = new DtrEntry(DtrBar, Config, main.Toggle);
 
-        Commands.AddHandler("/xivprogress", new CommandInfo((_, _) => main.Toggle())
+        Commands.AddHandler("/tlogger", new CommandInfo((_, _) => main.Toggle())
         {
-            HelpMessage = "Open XIVProgress.",
+            HelpMessage = "Open Terminus Logger.",
         });
 
         PluginInterface.UiBuilder.Draw += windows.Draw;
@@ -74,7 +74,7 @@ public sealed class Plugin : IDalamudPlugin
         PluginInterface.UiBuilder.OpenMainUi -= main.Toggle;
         PluginInterface.UiBuilder.Draw -= windows.Draw;
 
-        Commands.RemoveHandler("/xivprogress");
+        Commands.RemoveHandler("/tlogger");
         windows.RemoveAllWindows();
         dtr.Dispose();
         writer.Dispose();
@@ -126,7 +126,7 @@ public sealed class Plugin : IDalamudPlugin
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "XIVProgress: write failed");
+            Log.Error(ex, "write failed");
         }
     }
 

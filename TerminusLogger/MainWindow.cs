@@ -5,7 +5,7 @@ using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
 
-namespace XIVProgress;
+namespace TerminusLogger;
 
 public sealed class MainWindow : Window
 {
@@ -22,7 +22,7 @@ public sealed class MainWindow : Window
     private readonly Configuration config;
     private ImRaii.ColorDisposable? titleColors;
 
-    public MainWindow(Plugin plugin) : base("XIVProgress###XIVProgressMain")
+    public MainWindow(Plugin plugin) : base("Terminus Logger###TerminusLoggerMain")
     {
         this.plugin = plugin;
         config = plugin.Config;
