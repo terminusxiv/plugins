@@ -1,0 +1,17 @@
+<Project Sdk="Dalamud.NET.Sdk/15.0.0">
+  <!-- The SDK supplies the Dalamud/FFXIVClientStructs/Lumina references, the
+       target framework, DalamudPackager, and DALAMUD_HOME resolution. Only the
+       two opinionated language settings are ours. -->
+  <PropertyGroup>
+    <Version>0.1.0</Version>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <!-- Dalamud refuses to load a plugin whose manifest is not beside the DLL, and
+       `dotnet publish` (what the nix build runs) does not carry what
+       DalamudPackager drops into bin/. -->
+  <ItemGroup>
+    <Content Include="$(AssemblyName).json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,15 @@
+{
+  "Name": "XIVProgress",
+  "InternalName": "XIVProgress",
+  "Author": "XIVProgress contributors",
+  "Punchline": "Exports complete character progression state to a durable, append-only log.",
+  "Description": "XIVProgress records every progression fact the client knows — per-class levels and current EXP, quest and hunting-log completion, currencies, unlocks, duty state and the chat stream — as append-only JSONL, one file per character per day. Unlike the client's own chat log, whose file index is positional and restarts every login, nothing is ever overwritten. Works across every character on the install, keyed by content ID.",
+  "Tags": [
+    "progression",
+    "tracking",
+    "export",
+    "data"
+  ],
+  "RepoUrl": "https://github.com/PLACEHOLDER/xivprogress",
+  "AcceptsFeedback": false
+}

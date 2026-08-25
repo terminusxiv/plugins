@@ -1,0 +1,54 @@
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Windowing;
+
+namespace XIVProgress;
+
+public sealed class ConfigWindow : Window
+{
+    private readonly Configuration config;
+
+    public ConfigWindow(Plugin plugin) : base("XIVProgress settings###XIVProgressConfig")
+    {
+        config = plugin.Config;
+        Size = new Vector2(300, 0);
+        SizeCondition = ImGuiCond.Always;
+        Flags = ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.AlwaysAutoResize;
+    }
+
+    public override void Draw()
+    {
+        var recording = config.Recording;
+        if (ImGui.Checkbox("Record", ref recording))
+        {
+            config.Recording = recording;
+            config.Save();
+        }
+
+        var chat = config.CaptureChat;
+        if (ImGui.Checkbox("Capture chat", ref chat))
+        {
+            config.CaptureChat = chat;
+            config.Save();
+        }
+        ImGui.SameLine();
+        ImGui.TextDisabled("(?)");
+        if (ImGui.IsItemHovered())
+            ImGui.SetTooltip("Off records only snapshots — far smaller files.");
+
+        var showDtr = config.ShowDtr;
+        if (ImGui.Checkbox("Server info bar", ref showDtr))
+        {
+            config.ShowDtr = showDtr;
+            config.Save();
+        }
+
+        var minutes = config.SnapshotMinutes;
+        ImGui.SetNextItemWidth(120);
+        if (ImGui.SliderInt("Snapshot every", ref minutes, 1, 30, "%d min"))
+        {
+            config.SnapshotMinutes = minutes;
+            config.Save();
+        }
+    }
+}

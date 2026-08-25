@@ -1,0 +1,17 @@
+[
+  {
+    "pname": "Dalamud.NET.Sdk",
+    "version": "15.0.0",
+    "hash": "sha256-IBsLKX1L4oQeg8Ml/F9d6mw4k0mVWLgldKVERAWzi2M="
+  },
+  {
+    "pname": "DalamudPackager",
+    "version": "15.0.0",
+    "hash": "sha256-b56ETN1B6/vLpA4obvuk7EW1xMaCyAHfk0KRchHgA9E="
+  },
+  {
+    "pname": "DotNet.ReproducibleBuilds",
+    "version": "1.2.39",
+    "hash": "sha256-BagVC6HxQHrnHz7axr4fMPNDl78Xls46XC7uQJYdWoI="
+  }
+]
