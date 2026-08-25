@@ -22,7 +22,10 @@ public sealed class MainWindow : Window
     private readonly Configuration config;
     private ImRaii.ColorDisposable? titleColors;
 
-    public MainWindow(Plugin plugin) : base("Terminus Logger###TerminusLoggerMain")
+    // The icon glyph goes straight into the title: Dalamud's default font merges
+    // the FontAwesome ranges, so the title bar renders it without a font push.
+    public MainWindow(Plugin plugin)
+        : base($"{FontAwesomeIcon.ClipboardList.ToIconString()} Logger###TerminusLoggerMain")
     {
         this.plugin = plugin;
         config = plugin.Config;
