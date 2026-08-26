@@ -1,5 +1,7 @@
+using System.Numerics;
 using Dalamud.Game.Gui.NamePlate;
 using Dalamud.Game.Text.SeStringHandling;
+using FFXIVClientStructs.FFXIV.Client.UI;
 
 namespace TerminusHunter;
 
@@ -53,21 +55,29 @@ public sealed class NamePlates : IDisposable
         foreach (var handler in handlers)
         {
             var wanting = Wanting(handler);
-            if (wanting.Count == 0) continue;
+            var borrowed = false;
 
             // The game already marks targets of the class you are on, so that
             // plate is left alone and read instead: it is where the icon id
             // comes from, which beats guessing one and matching it by eye.
-            if (wanting.Exists(t => t.ClassJob == onNow))
+            if (wanting.Count > 0 && wanting.Exists(t => t.ClassJob == onNow))
             {
-                if (handler.MarkerIconId <= 0 || handler.MarkerIconId == config.HuntMarker) continue;
-
-                config.HuntMarker = handler.MarkerIconId;
-                config.Save();
-                continue;
+                if (handler.MarkerIconId > 0 && handler.MarkerIconId != config.HuntMarker)
+                {
+                    config.HuntMarker = handler.MarkerIconId;
+                    config.Save();
+                }
+            }
+            else if (wanting.Count > 0 && config.HuntMarker > 0)
+            {
+                handler.MarkerIconId = config.HuntMarker;
+                borrowed = true;
             }
 
-            if (config.HuntMarker > 0) handler.MarkerIconId = config.HuntMarker;
+            // Plates are recycled between mobs, so the tint is cleared on the
+            // ones that are not ours rather than left to follow the index onto
+            // someone else's marker.
+            Tint(handler, borrowed ? config.MarkerTint : Vector3.One);
         }
 
         var now = log.Progress();
@@ -91,6 +101,20 @@ public sealed class NamePlates : IDisposable
             // survives underneath the glyphs.
             handler.NameParts.TextWrap = (SeString.Empty, Glyphs(wanting));
         }
+    }
+
+    /// <summary>The game's marker means the class you are on needs this. Ours
+    /// means a different one does, so it is faded to keep the urgent one ahead.
+    /// Multiply cannot brighten, so the game's own marker is never altered.</summary>
+    private static unsafe void Tint(INamePlateUpdateHandler handler, Vector3 tint)
+    {
+        var plate = (AddonNamePlate.NamePlateObject*)handler.NamePlateObjectAddress;
+        if (plate is null || plate->MarkerIcon is null) return;
+
+        ref var node = ref plate->MarkerIcon->AtkResNode;
+        node.MultiplyRed = (byte)(tint.X * 100);
+        node.MultiplyGreen = (byte)(tint.Y * 100);
+        node.MultiplyBlue = (byte)(tint.Z * 100);
     }
 
     private static SeString Glyphs(List<Target> wanting)
