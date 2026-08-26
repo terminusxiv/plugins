@@ -1,0 +1,14 @@
+{
+  "Name": "Terminus Hunter",
+  "InternalName": "TerminusHunter",
+  "Author": "Terminus contributors",
+  "Punchline": "Marks hunting-log targets above their heads, for every class at once.",
+  "Description": "The game only marks a mob as a hunting-log target for the class you are currently on. Terminus Hunter reads the completion state of every class and labels a nameplate with the classes that still need that kill, so a single pass through a zone serves whichever class you level next.",
+  "Tags": [
+    "hunting log",
+    "leveling",
+    "nameplate"
+  ],
+  "RepoUrl": "https://github.com/PLACEHOLDER/terminus-hunter",
+  "AcceptsFeedback": false
+}
