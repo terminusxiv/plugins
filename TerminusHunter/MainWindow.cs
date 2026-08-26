@@ -32,10 +32,40 @@ public sealed class MainWindow : Window
             ? $"Hunt marker {config.HuntMarker}"
             : "Hunt marker not seen yet -- stand near a target of the class you are on");
 
+        var tint = config.MarkerTint;
+        if (ImGui.ColorEdit3("Other-class marker", ref tint, ImGuiColorEditFlags.NoInputs))
+        {
+            config.MarkerTint = tint;
+            config.Save();
+        }
+
+        ImGui.Separator();
+        DrawNearby();
+
         ImGui.Separator();
         ImGui.TextDisabled($"{plugin.HuntingLog.TargetCount} distinct target mobs known");
 
         DrawProgress();
+    }
+
+    /// <summary>What is owed and in range now. The client only knows about actors
+    /// near the player, so an empty list means nothing is nearby rather than
+    /// nothing is in the zone.</summary>
+    private void DrawNearby()
+    {
+        var sightings = Nearby.Owed(plugin.HuntingLog);
+        if (sightings.Count == 0)
+        {
+            ImGui.TextDisabled("Nothing owed in range");
+            return;
+        }
+
+        foreach (var sighting in sightings)
+        {
+            var count = sighting.Count > 1 ? $" x{sighting.Count}" : "";
+            if (ImGui.Selectable($"{sighting.Distance,4:F0}y  {sighting.Name}{count}  [{sighting.Classes}]"))
+                Plugin.Targets.Target = sighting.Nearest;
+        }
     }
 
     private void DrawProgress()
