@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace TerminusLogger;
@@ -10,6 +11,13 @@ namespace TerminusLogger;
 public sealed record Record
 {
     public const int CurrentSchema = 4;
+
+    /// One line, with absent values left out rather than written as null.
+    public static readonly JsonSerializerOptions Options = new()
+    {
+        WriteIndented = false,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    };
 
     [JsonPropertyName("v")]      public int Schema { get; init; } = CurrentSchema;
     [JsonPropertyName("kind")]   public string Kind { get; init; } = "";

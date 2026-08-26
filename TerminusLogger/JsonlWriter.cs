@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 namespace TerminusLogger;
 
 /// <summary>
@@ -15,12 +13,6 @@ namespace TerminusLogger;
 /// </summary>
 public sealed class JsonlWriter : IDisposable
 {
-    private static readonly JsonSerializerOptions Options = new()
-    {
-        WriteIndented = false,
-        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
-    };
-
     private readonly string root;
     private readonly object gate = new();
     private StreamWriter? writer;
@@ -42,14 +34,14 @@ public sealed class JsonlWriter : IDisposable
         return Path.Combine(dir, $"{session}.jsonl");
     }
 
-    public void Write(Record record)
+    public void Write(string contentId, string line)
     {
         lock (gate)
         {
             // Stamped on the first line rather than when recording started, so a
             // session that never writes leaves no empty file behind.
             session ??= DateTime.UtcNow.ToString("yyyy-MM-dd'T'HHmmss'Z'");
-            var path = PathFor(record.ContentId);
+            var path = PathFor(contentId);
 
             if (openPath != path)
             {
@@ -60,7 +52,7 @@ public sealed class JsonlWriter : IDisposable
                 openPath = path;
             }
 
-            writer!.WriteLine(JsonSerializer.Serialize(record, Options));
+            writer!.WriteLine(line);
             // Flushed on every line: a crash or a kill -9 must not cost data,
             // and the volume here is orders of magnitude below the chat log's.
             writer.Flush();

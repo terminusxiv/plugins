@@ -16,8 +16,8 @@ namespace TerminusLogger;
 /// <summary>
 /// Every game-state event Dalamud offers, funnelled into the log.
 ///
-/// This is a measurement build: the point is to find out which of these are
-/// worth keeping and what each costs per session, so nothing is filtered yet.
+/// Everything is hooked unconditionally and what reaches disk is the Filter's
+/// business, so a kind keeps reporting what it costs even while it is dropped.
 /// Per-frame render callbacks (nameplate and agent updates) are excluded --
 /// they are not game state and would cost frame time rather than disk.
 /// </summary>

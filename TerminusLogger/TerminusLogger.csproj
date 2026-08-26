@@ -8,6 +8,13 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
 
+  <!-- RFC 9535 JSON Path over System.Text.Json, which is what the log is written
+       with. One expression filters a record before it is written and queries the
+       finished file afterwards. -->
+  <ItemGroup>
+    <PackageReference Include="JsonPath.Net" Version="3.0.2" />
+  </ItemGroup>
+
   <!-- Dalamud refuses to load a plugin whose manifest is not beside the DLL, and
        `dotnet publish` (what the nix build runs) does not carry what
        DalamudPackager drops into bin/. -->

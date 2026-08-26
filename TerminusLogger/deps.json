@@ -13,5 +13,15 @@
     "pname": "DotNet.ReproducibleBuilds",
     "version": "1.2.39",
     "hash": "sha256-BagVC6HxQHrnHz7axr4fMPNDl78Xls46XC7uQJYdWoI="
+  },
+  {
+    "pname": "Json.More.Net",
+    "version": "3.0.1",
+    "hash": "sha256-U4Ers0TkbNsrC8TBJsuQcm9IHirf2BRCOf+9uaOhQSs="
+  },
+  {
+    "pname": "JsonPath.Net",
+    "version": "3.0.2",
+    "hash": "sha256-LLNJlOSzJcqmyk1neea57DG0DhSFzKfIuN5Cs7zAYgs="
   }
 ]

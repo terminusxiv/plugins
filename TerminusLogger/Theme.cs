@@ -15,6 +15,7 @@ internal static class Theme
     /// <summary>Orange, for anything the plugin owns and the user acts on.</summary>
     public static readonly Vector4 Accent = new(0.95f, 0.55f, 0.20f, 1f);
     public static readonly Vector4 Green = new(0.35f, 0.80f, 0.45f, 1f);
+    public static readonly Vector4 Red = new(0.90f, 0.40f, 0.38f, 1f);
     public static readonly Vector4 Muted = new(0.61f, 0.64f, 0.69f, 1f);
 
     /// <summary>Chip fill, the one surface drawn by hand rather than by ImGui.</summary>

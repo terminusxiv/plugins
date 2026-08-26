@@ -45,13 +45,38 @@ public sealed class ConfigWindow : Window
             config.Save();
         }
 
+        DrawFilter();
         DrawKinds();
     }
 
-    /// <summary>What gets written, one row per kind. The roster comes from
-    /// GameEvents.Kinds so a kind can be unticked before it has ever fired, with
-    /// anything unlisted appended once it does. The count rises whether or not
-    /// the kind is written, which is how a noisy one gives itself away.</summary>
+    /// <summary>What gets written, as one JSON Path. The same expression queries
+    /// the finished file, so what is typed here is worth learning once.</summary>
+    private void DrawFilter()
+    {
+        ImGui.Spacing();
+        if (!ImGui.CollapsingHeader("FILTER")) return;
+
+        var source = plugin.Filter.Source;
+        ImGui.SetNextItemWidth(-1);
+        if (ImGui.InputTextWithHint("##filter", "empty keeps everything", ref source))
+            plugin.SetFilter(source);
+
+        if (plugin.Filter.Error is { } error) ImGui.TextColored(Theme.Red, error);
+        else ImGui.TextDisabled("$[?@.kind=='chat' && @.data.type>=41]");
+
+        foreach (var (label, path) in Filter.Presets)
+        {
+            if (ImGui.SmallButton(label)) plugin.SetFilter(path);
+            ImGui.SameLine();
+        }
+        ImGui.NewLine();
+    }
+
+    /// <summary>Every kind and what it has produced this session. The roster comes
+    /// from GameEvents.Kinds, so a kind that has never fired still shows -- which
+    /// is what distinguishes broken from merely quiet -- and anything unlisted is
+    /// appended once it does. Counts rise whether or not the filter kept the
+    /// record, which is how a noisy kind gives itself away.</summary>
     private void DrawKinds()
     {
         ImGui.Spacing();
@@ -59,19 +84,9 @@ public sealed class ConfigWindow : Window
 
         foreach (var kind in GameEvents.Kinds.Concat(plugin.Seen.Keys.Except(GameEvents.Kinds)))
         {
-            var write = !config.MutedKinds.Contains(kind);
-            if (ImGui.Checkbox(kind, ref write))
-            {
-                if (write) config.MutedKinds.Remove(kind);
-                else config.MutedKinds.Add(kind);
-                config.Save();
-            }
-
-            if (plugin.Seen.TryGetValue(kind, out var count))
-            {
-                ImGui.SameLine();
-                ImGui.TextDisabled($"{count}");
-            }
+            var count = plugin.Seen.GetValueOrDefault(kind);
+            if (count == 0) ImGui.TextDisabled(kind);
+            else ImGui.Text($"{kind}  {count}");
         }
     }
 }

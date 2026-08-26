@@ -9,9 +9,10 @@ public sealed class Configuration : IPluginConfiguration
 
     public bool Recording { get; set; } = true;
 
-    /// Kinds seen but not written. Muting leaves the hook subscribed, so a kind
-    /// keeps proving it arrives -- and keeps counting -- while costing no disk.
-    public HashSet<string> MutedKinds { get; set; } = new();
+    /// A JSON Path deciding what reaches disk; empty keeps everything. Every hook
+    /// stays subscribed whatever this says, so a kind keeps proving it arrives --
+    /// and keeps counting -- while costing no disk.
+    public string Filter { get; set; } = "";
 
     public bool ShowDtr { get; set; } = true;
     public int SnapshotMinutes { get; set; } = 5;

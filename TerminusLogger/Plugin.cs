@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Dalamud.Game.Chat;
 using Dalamud.Game.Command;
 using Dalamud.Game.Gui.Dtr;
@@ -36,6 +37,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly JsonlWriter writer;
     private readonly DtrEntry dtr;
     private readonly GameEvents gameEvents;
+    private readonly Filter filter = new();
     private readonly Queue<string> recent = new();
     private readonly Dictionary<string, long> seen = new();
 
@@ -47,6 +49,7 @@ public sealed class Plugin : IDalamudPlugin
     {
         Config = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
         writer = new JsonlWriter(Path.Combine(PluginInterface.GetPluginConfigDirectory(), "log"));
+        filter.Set(Config.Filter);
 
         main = new MainWindow(this);
         settings = new ConfigWindow(this);
@@ -94,8 +97,17 @@ public sealed class Plugin : IDalamudPlugin
 
     public IReadOnlyCollection<string> Recent => recent;
 
-    /// Every kind this session has produced, with how many times, muted or not.
+    /// Every kind this session has produced, with how many times, written or not.
     public IReadOnlyDictionary<string, long> Seen => seen;
+
+    public Filter Filter => filter;
+
+    public void SetFilter(string source)
+    {
+        filter.Set(source);
+        Config.Filter = source;
+        Config.Save();
+    }
 
     public Status Status
     {
@@ -123,16 +135,22 @@ public sealed class Plugin : IDalamudPlugin
     {
         if (!Config.Recording) return;
 
-        // Counted before the filter: a muted kind still has to prove it fires
+        // Counted before the filter: a dropped kind still has to prove it fires
         // and what it carries, which is the whole point of keeping it hooked.
         seen[kind] = seen.GetValueOrDefault(kind) + 1;
-        if (Config.MutedKinds.Contains(kind))
+
+        var record = Envelope(kind) with { Data = data };
+
+        // Serialized once and spent twice: the filter reads this node, and the
+        // same node is what lands on disk.
+        var node = JsonSerializer.SerializeToNode(record, Record.Options)!;
+        if (!filter.Allows(node))
         {
             filtered++;
             return;
         }
 
-        Emit(Envelope(kind) with { Data = data }, note ?? kind);
+        Emit(record.ContentId, node.ToJsonString(Record.Options), note ?? kind);
         records++;
     }
 
@@ -159,11 +177,11 @@ public sealed class Plugin : IDalamudPlugin
         World = PlayerState.IsLoaded ? PlayerState.HomeWorld.Value.Name.ExtractText() : null,
     };
 
-    private void Emit(Record record, string note)
+    private void Emit(string contentId, string line, string note)
     {
         try
         {
-            writer.Write(record);
+            writer.Write(contentId, line);
             recent.Enqueue($"{DateTime.Now:HH:mm:ss}  {note}");
             while (recent.Count > 8) recent.Dequeue();
         }
