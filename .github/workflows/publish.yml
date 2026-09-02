@@ -1,0 +1,79 @@
+name: Publish
+
+# Every push to main publishes. The download links never change, so what decides
+# whether Dalamud offers an update is the <Version> in the plugin's csproj: bump
+# it to ship, leave it alone to just refresh the file in place.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      # The same release channel flake.nix pins. Dalamud.NET.Sdk resolves its
+      # reference assemblies through DALAMUD_HOME, so this needs no XIVLauncher
+      # install and the target framework's -windows suffix costs nothing here.
+      - name: Fetch Dalamud
+        run: |
+          curl -fsSL https://goatcorp.github.io/dalamud-distrib/latest.zip -o dalamud.zip
+          unzip -q dalamud.zip -d dalamud
+          echo "DALAMUD_HOME=$PWD/dalamud" >> "$GITHUB_ENV"
+
+      # One folder per plugin, found by scanning, the way the flake does it, so a
+      # new plugin needs nothing registered here.
+      - name: Build
+        run: |
+          for project in */*.csproj; do
+            dotnet build -c Release "$project"
+          done
+
+      # A Release build makes DalamudPackager write bin/Release/<Name>/ holding
+      # latest.zip and a manifest that is already a complete repository entry: it
+      # carries AssemblyVersion and DalamudApiLevel on top of everything the
+      # source manifest declares. Only the download links are ours to add, so
+      # there is no field list here to fall out of sync.
+      - name: Assemble site
+        run: |
+          mkdir -p site
+          cp -r */bin/Release/*/ site/
+          jq -s --arg base "https://terminusxiv.github.io/plugins" \
+                --argjson now "$(date +%s)" '
+            [ .[]
+              | .DownloadLinkInstall = "\($base)/\(.InternalName)/latest.zip"
+              | .DownloadLinkUpdate = .DownloadLinkInstall
+              | .DownloadLinkTesting = .DownloadLinkInstall
+              | .IsHide = false
+              | .IsTestingExclusive = false
+              | .LastUpdate = $now ]
+          ' */bin/Release/*/*.json > site/pluginmaster.json
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
