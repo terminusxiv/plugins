@@ -75,6 +75,19 @@ public sealed class HuntingLog
 
     public int TargetCount => byName.Count;
 
+    /// <summary>The class whose log this job fills. Logs belong to classes, not
+    /// jobs: a Warrior fills the Marauder log, a Summoner and a Scholar both
+    /// fill the Arcanist one. ClassJobParent carries that, so it needs no
+    /// pairing by hand.</summary>
+    public static uint ClassOf(uint classJob)
+    {
+        var job = Plugin.DataManager.GetExcelSheet<ClassJob>().GetRowOrDefault(classJob);
+        if (job is null) return classJob;
+
+        var parent = job.Value.ClassJobParent.RowId;
+        return parent == 0 ? classJob : parent;
+    }
+
     /// <summary>The kills this mob still owes, one per class, unlocked classes
     /// only. Empty for anything that is not a target, which is almost
     /// everything, so this stays a single dictionary miss on the hot path.</summary>

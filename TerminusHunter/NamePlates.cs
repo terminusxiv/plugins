@@ -50,7 +50,8 @@ public sealed class NamePlates : IDisposable
     {
         if (!config.Enabled) return;
 
-        var onNow = Plugin.PlayerState.ClassJob.RowId;
+        // The log belongs to the class, so a Warrior counts as a Marauder here.
+        var onNow = HuntingLog.ClassOf(Plugin.PlayerState.ClassJob.RowId);
 
         foreach (var handler in handlers)
         {

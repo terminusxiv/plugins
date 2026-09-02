@@ -7,7 +7,7 @@ namespace TerminusHunter;
 
 /// <summary>A class that still owes this mob, and the player's gearset for it if
 /// they have one.</summary>
-public readonly record struct Owed(uint ClassJob, string Abbreviation, int Gearset);
+public readonly record struct Owed(uint ClassJob, string Abbreviation, int Gearset, bool Current);
 
 /// <summary>One owed target that is actually on screen right now.</summary>
 public readonly record struct Sighting(string Name, List<Owed> Classes, float Distance, int Count, IGameObject Nearest);
@@ -67,6 +67,7 @@ public static class Nearby
     private static List<Owed> Classes(List<Target> wanting)
     {
         var sheet = Plugin.DataManager.GetExcelSheet<ClassJob>();
+        var onNow = HuntingLog.ClassOf(Plugin.PlayerState.ClassJob.RowId);
         var classes = new List<Owed>();
 
         foreach (var target in wanting)
@@ -75,7 +76,7 @@ public static class Nearby
             if (job is null) continue;
 
             classes.Add(new Owed(target.ClassJob, job.Value.Abbreviation.ExtractText(),
-                                 Jobs.GearsetFor(target.ClassJob)));
+                                 Jobs.GearsetFor(target.ClassJob), target.ClassJob == onNow));
         }
 
         return classes;

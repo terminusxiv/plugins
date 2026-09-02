@@ -89,6 +89,15 @@ public sealed class MainWindow : Window
                 if (!first) ImGui.SameLine(0, 2);
                 first = false;
 
+                // Already on it, so there is nothing to switch to -- a Warrior
+                // is on the Marauder log and the button would be a no-op.
+                if (owed.Current)
+                {
+                    ImGui.Text(owed.Abbreviation);
+                    Hint("The class you are on");
+                    continue;
+                }
+
                 if (owed.Gearset < 0)
                 {
                     ImGui.TextDisabled(owed.Abbreviation);

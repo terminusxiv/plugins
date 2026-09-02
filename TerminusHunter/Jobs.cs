@@ -1,5 +1,4 @@
 using FFXIVClientStructs.FFXIV.Client.UI.Misc;
-using Lumina.Excel.Sheets;
 
 namespace TerminusHunter;
 
@@ -34,11 +33,6 @@ public static class Jobs
         if (module is not null) module->EquipGearset(gearset, 0);
     }
 
-    private static bool Covers(uint gearsetClassJob, uint classJob)
-    {
-        if (gearsetClassJob == classJob) return true;
-
-        var job = Plugin.DataManager.GetExcelSheet<ClassJob>().GetRowOrDefault(gearsetClassJob);
-        return job is not null && job.Value.ClassJobParent.RowId == classJob;
-    }
+    private static bool Covers(uint gearsetClassJob, uint classJob) =>
+        HuntingLog.ClassOf(gearsetClassJob) == classJob;
 }
