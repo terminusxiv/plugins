@@ -50,15 +50,37 @@ at `bin/Debug` directly is why there is no copy-to-`devPlugins` step.
 > root works, future plugins need no registration at all — untested, worth
 > trying first.
 
-### Or: publish a repo and skip dev plugins entirely
+### Or: install from the repository and skip dev plugins entirely
 
-For something you want to *install and update* like any other plugin, serve a
-[custom repository](https://dalamud.dev/plugin-publishing/custom-repositories/):
-a static JSON file listing each plugin with a `DownloadLinkInstall` pointing at
-its release zip. DalamudPackager — included in the SDK — emits that manifest and
-`latest.zip` on a Release build. Add the JSON URL once under **Custom Plugin
-Repositories**, and every plugin in this tree shows up in the Plugin Installer
-with update notifications. Worth doing once there is more than one plugin here.
+Everything here is published as a
+[custom repository](https://dalamud.dev/plugin-publishing/custom-repositories/).
+Paste this once under `/xlsettings` → **Experimental** → **Custom Plugin
+Repositories**:
+
+```
+https://terminusxiv.github.io/plugins/pluginmaster.json
+```
+
+Every plugin then appears in the Plugin Installer with update notifications,
+which is what you want for anything you are not actively editing.
+
+## Publishing
+
+`git push` to `main`. [`.github/workflows/publish.yml`](.github/workflows/publish.yml)
+builds every plugin and deploys each `latest.zip` alongside a generated
+`pluginmaster.json` to GitHub Pages. Nothing is tagged, nothing is committed
+back, and the download URLs never move.
+
+That last part is why **shipping a change means bumping `<Version>` in that
+plugin's csproj**: the URL is constant, so the only thing telling Dalamud an
+update exists is a higher `AssemblyVersion`. A push without a bump just replaces
+the file in place, which is what you want while iterating.
+
+The repository listing is not written by hand. A Release build makes
+DalamudPackager drop `bin/Release/<Name>/` holding `latest.zip` and a manifest
+that is already a complete store entry — `AssemblyVersion` and `DalamudApiLevel`
+on top of what `<Name>.json` declares — so the workflow only adds the download
+links.
 
 ## Adding a plugin
 
