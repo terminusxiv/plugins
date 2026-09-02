@@ -5,8 +5,12 @@ using Lumina.Excel.Sheets;
 
 namespace TerminusHunter;
 
+/// <summary>A class that still owes this mob, and the player's gearset for it if
+/// they have one.</summary>
+public readonly record struct Owed(uint ClassJob, string Abbreviation, int Gearset);
+
 /// <summary>One owed target that is actually on screen right now.</summary>
-public readonly record struct Sighting(string Name, string Classes, float Distance, int Count, IGameObject Nearest);
+public readonly record struct Sighting(string Name, List<Owed> Classes, float Distance, int Count, IGameObject Nearest);
 
 /// <summary>
 /// What is around you, from the object table only.
@@ -21,7 +25,7 @@ public readonly record struct Sighting(string Name, string Classes, float Distan
 /// </summary>
 public static class Nearby
 {
-    public static List<Sighting> Owed(HuntingLog log)
+    public static List<Sighting> InRange(HuntingLog log)
     {
         var sightings = new List<Sighting>();
 
@@ -54,23 +58,26 @@ public static class Nearby
         }
 
         foreach (var (name, group) in seen)
-            sightings.Add(new Sighting(name, Abbreviations(group.Wanting), group.Distance, group.Count, group.Nearest));
+            sightings.Add(new Sighting(name, Classes(group.Wanting), group.Distance, group.Count, group.Nearest));
 
         sightings.Sort((a, b) => a.Distance.CompareTo(b.Distance));
         return sightings;
     }
 
-    private static string Abbreviations(List<Target> wanting)
+    private static List<Owed> Classes(List<Target> wanting)
     {
         var sheet = Plugin.DataManager.GetExcelSheet<ClassJob>();
-        var parts = new List<string>();
+        var classes = new List<Owed>();
 
         foreach (var target in wanting)
         {
             var job = sheet.GetRowOrDefault(target.ClassJob);
-            if (job is not null) parts.Add(job.Value.Abbreviation.ExtractText());
+            if (job is null) continue;
+
+            classes.Add(new Owed(target.ClassJob, job.Value.Abbreviation.ExtractText(),
+                                 Jobs.GearsetFor(target.ClassJob)));
         }
 
-        return string.Join(' ', parts);
+        return classes;
     }
 }

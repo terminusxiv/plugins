@@ -53,19 +53,63 @@ public sealed class MainWindow : Window
     /// nothing is in the zone.</summary>
     private void DrawNearby()
     {
-        var sightings = Nearby.Owed(plugin.HuntingLog);
+        var sightings = Nearby.InRange(plugin.HuntingLog);
         if (sightings.Count == 0)
         {
             ImGui.TextDisabled("Nothing owed in range");
             return;
         }
 
+        if (!ImGui.BeginTable("nearby", 4, ImGuiTableFlags.SizingFixedFit | ImGuiTableFlags.RowBg)) return;
+
+        ImGui.TableSetupColumn("##distance");
+        ImGui.TableSetupColumn("##name", ImGuiTableColumnFlags.WidthStretch);
+        ImGui.TableSetupColumn("##classes");
+        ImGui.TableSetupColumn("##actions");
+
         foreach (var sighting in sightings)
         {
-            var count = sighting.Count > 1 ? $" x{sighting.Count}" : "";
-            if (ImGui.Selectable($"{sighting.Distance,4:F0}y  {sighting.Name}{count}  [{sighting.Classes}]"))
-                Plugin.Targets.Target = sighting.Nearest;
+            ImGui.PushID(sighting.Name);
+            ImGui.TableNextRow();
+
+            ImGui.TableNextColumn();
+            ImGui.TextDisabled($"{sighting.Distance,3:F0}y");
+
+            ImGui.TableNextColumn();
+            ImGui.Text(sighting.Count > 1 ? $"{sighting.Name}  x{sighting.Count}" : sighting.Name);
+
+            // The classes that still owe the kill double as the way to go and
+            // fill it, since switching is the whole reason for knowing.
+            ImGui.TableNextColumn();
+            var first = true;
+            foreach (var owed in sighting.Classes)
+            {
+                if (!first) ImGui.SameLine(0, 2);
+                first = false;
+
+                if (owed.Gearset < 0)
+                {
+                    ImGui.TextDisabled(owed.Abbreviation);
+                    Hint($"No gearset for {owed.Abbreviation}");
+                    continue;
+                }
+
+                if (ImGui.SmallButton(owed.Abbreviation)) Jobs.Equip(owed.Gearset);
+                Hint($"Switch to {owed.Abbreviation}");
+            }
+
+            ImGui.TableNextColumn();
+            if (ImGui.SmallButton("Target")) Plugin.Targets.Target = sighting.Nearest;
+
+            ImGui.PopID();
         }
+
+        ImGui.EndTable();
+    }
+
+    private static void Hint(string text)
+    {
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip(text);
     }
 
     private void DrawProgress()
