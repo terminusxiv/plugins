@@ -21,9 +21,9 @@ public readonly record struct Target(uint ClassJob, int Entry, int Rank, int Tar
 ///
 /// MonsterNoteManager holds one MonsterNoteRankInfo per log, each carrying ten
 /// RankData entries of four count bytes: one running kill count per target slot.
-/// Only the rank in progress is stored, which is sufficient because a rank only
-/// unlocks once the one below it is finished -- so everything under Rank is
-/// complete by construction.
+/// Only the rank in progress is stored, and that is the only rank that can be
+/// advanced: the ones below it are finished by construction, and the ones above
+/// are not open yet, so a kill on them credits nothing.
 /// </summary>
 public sealed class HuntingLog
 {
@@ -125,9 +125,11 @@ public sealed class HuntingLog
         ref var info = ref manager->RankData[slot];
 
         // Rank counts from zero, so the rank being worked on is one higher.
+        // Only that rank can be advanced: entries below it are finished, and a
+        // kill on a rank that is not open yet credits nothing, so neither is
+        // owed in any useful sense.
         var inProgress = info.Rank + 1;
-        if (target.Rank < inProgress) return false;
-        if (target.Rank > inProgress) return true;
+        if (target.Rank != inProgress) return false;
 
         return info.RankData[(target.Entry - 1) % 10].Counts[target.TargetSlot] < target.Required;
     }
