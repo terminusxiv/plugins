@@ -60,6 +60,8 @@ public sealed class MainWindow : Window
             return;
         }
 
+        var canWalk = Travel.Available;
+
         if (!ImGui.BeginTable("nearby", 4, ImGuiTableFlags.SizingFixedFit | ImGuiTableFlags.RowBg)) return;
 
         ImGui.TableSetupColumn("##distance");
@@ -101,10 +103,17 @@ public sealed class MainWindow : Window
             ImGui.TableNextColumn();
             if (ImGui.SmallButton("Target")) Plugin.Targets.Target = sighting.Nearest;
 
+            if (!canWalk) { ImGui.PopID(); continue; }
+
+            ImGui.SameLine(0, 2);
+            if (ImGui.SmallButton("Walk")) Travel.To(sighting.Nearest.Position);
             ImGui.PopID();
         }
 
         ImGui.EndTable();
+
+        if (!canWalk) return;
+        if (ImGui.SmallButton("Stop walking")) Travel.Stop();
     }
 
     private static void Hint(string text)
