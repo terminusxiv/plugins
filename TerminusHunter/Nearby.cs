@@ -5,9 +5,10 @@ using Lumina.Excel.Sheets;
 
 namespace TerminusHunter;
 
-/// <summary>A class that still owes this mob, and the player's gearset for it if
-/// they have one.</summary>
-public readonly record struct Owed(uint ClassJob, string Abbreviation, int Gearset, bool Current);
+/// <summary>A log that still owes this mob. Gearset is -1 when there is nothing
+/// to switch to, which covers both a class the player has no gearset for and the
+/// Grand Company, which is not a class at all.</summary>
+public readonly record struct Owed(uint ClassJob, string Label, int Gearset, bool Current, string Tooltip);
 
 /// <summary>One owed target that is actually on screen right now.</summary>
 public readonly record struct Sighting(string Name, List<Owed> Classes, float Distance, int Count, IGameObject Nearest);
@@ -72,11 +73,21 @@ public static class Nearby
 
         foreach (var target in wanting)
         {
+            if (target.ClassJob >= 100)
+            {
+                classes.Add(new Owed(target.ClassJob, "GC", -1, false, Companies.Name(target.ClassJob)));
+                continue;
+            }
+
             var job = sheet.GetRowOrDefault(target.ClassJob);
             if (job is null) continue;
 
-            classes.Add(new Owed(target.ClassJob, job.Value.Abbreviation.ExtractText(),
-                                 Jobs.GearsetFor(target.ClassJob), target.ClassJob == onNow));
+            var abbreviation = job.Value.Abbreviation.ExtractText();
+            var gearset = Jobs.GearsetFor(target.ClassJob);
+            var tooltip = gearset < 0 ? $"No gearset for {abbreviation}" : $"Switch to {abbreviation}";
+
+            classes.Add(new Owed(target.ClassJob, abbreviation, gearset,
+                                 target.ClassJob == onNow, tooltip));
         }
 
         return classes;

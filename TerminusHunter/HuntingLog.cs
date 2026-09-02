@@ -27,7 +27,7 @@ public readonly record struct Target(uint ClassJob, int Entry, int Rank, int Tar
 /// </summary>
 public sealed class HuntingLog
 {
-    private const uint RowsPerClass = 10000;
+    internal const uint RowsPerClass = 10000;
 
     /// Keyed by the target's singular name, which is what a nameplate shows.
     private readonly Dictionary<string, List<Target>> byName = new(StringComparer.OrdinalIgnoreCase);
@@ -46,10 +46,6 @@ public sealed class HuntingLog
             var entry = (int)(note.RowId % RowsPerClass);
             if (entry is < 1 or > 50) continue;
             classes.Add(job);
-
-            // Grand Company logs pay seals rather than experience, so they are
-            // counted for the slot order and then left alone.
-            if (job >= 100) continue;
 
             for (var i = 0; i < note.MonsterNoteTarget.Count; i++)
             {
@@ -74,6 +70,17 @@ public sealed class HuntingLog
     }
 
     public int TargetCount => byName.Count;
+
+    /// <summary>Whether this log is one the player can advance at all: a class
+    /// they have taken up, or the company they belong to. The other two company
+    /// logs exist in the sheet and are never theirs to fill.</summary>
+    private static bool Unlocked(uint job)
+    {
+        if (job >= 100) return Companies.IsOurs(job);
+
+        var classJob = Plugin.DataManager.GetExcelSheet<ClassJob>().GetRowOrDefault(job);
+        return classJob is not null && Plugin.PlayerState.GetClassJobLevel(classJob.Value) > 0;
+    }
 
     /// <summary>The class whose log this job fills. Logs belong to classes, not
     /// jobs: a Warrior fills the Marauder log, a Summoner and a Scholar both
@@ -129,8 +136,7 @@ public sealed class HuntingLog
         var slot = Array.IndexOf(slots, target.ClassJob);
         if (slot < 0) return false;
 
-        var job = Plugin.DataManager.GetExcelSheet<ClassJob>().GetRowOrDefault(target.ClassJob);
-        if (job is null || Plugin.PlayerState.GetClassJobLevel(job.Value) <= 0) return false;
+        if (!Unlocked(target.ClassJob)) return false;
 
         var manager = MonsterNoteManager.Instance();
         if (manager is null || slot >= manager->RankData.Length) return false;

@@ -93,20 +93,20 @@ public sealed class MainWindow : Window
                 // is on the Marauder log and the button would be a no-op.
                 if (owed.Current)
                 {
-                    ImGui.Text(owed.Abbreviation);
+                    ImGui.Text(owed.Label);
                     Hint("The class you are on");
                     continue;
                 }
 
                 if (owed.Gearset < 0)
                 {
-                    ImGui.TextDisabled(owed.Abbreviation);
-                    Hint($"No gearset for {owed.Abbreviation}");
+                    ImGui.TextDisabled(owed.Label);
+                    Hint(owed.Tooltip);
                     continue;
                 }
 
-                if (ImGui.SmallButton(owed.Abbreviation)) Jobs.Equip(owed.Gearset);
-                Hint($"Switch to {owed.Abbreviation}");
+                if (ImGui.SmallButton(owed.Label)) Jobs.Equip(owed.Gearset);
+                Hint(owed.Tooltip);
             }
 
             ImGui.TableNextColumn();
@@ -136,6 +136,16 @@ public sealed class MainWindow : Window
 
         foreach (var (classJob, rank, touched) in plugin.HuntingLog.Standing())
         {
+            // Two of the three company logs belong to someone else, so only the
+            // player's is worth a line.
+            if (classJob >= 100)
+            {
+                if (!Companies.IsOurs(classJob)) continue;
+
+                ImGui.Text($"{Companies.Name(classJob)}   rank {rank + 1}   {touched}/10 entries touched");
+                continue;
+            }
+
             var job = sheet.GetRowOrDefault(classJob);
             var name = job is null ? $"#{classJob}" : job.Value.Abbreviation.ExtractText();
             if (name.Length == 0) name = $"#{classJob}";

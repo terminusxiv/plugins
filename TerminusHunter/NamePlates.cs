@@ -118,11 +118,22 @@ public sealed class NamePlates : IDisposable
         node.MultiplyBlue = (byte)(tint.Z * 100);
     }
 
+    /// <summary>Classes have a glyph in the text font and the Grand Companies do
+    /// not -- their crest is a texture, which text cannot carry -- so the company
+    /// is named instead. There is only ever one of them, so a word is enough.</summary>
     private static SeString Glyphs(List<Target> wanting)
     {
         var glyphs = new SeStringBuilder().AddText(" ");
+        var company = false;
+
         foreach (var target in wanting)
+        {
+            if (target.ClassJob >= 100) { company = true; continue; }
+
             glyphs.AddIcon((BitmapFontIcon)(JobGlyph + target.ClassJob));
+        }
+
+        if (company) glyphs.AddText(" GC");
 
         return glyphs.Build();
     }
