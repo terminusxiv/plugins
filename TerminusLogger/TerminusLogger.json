@@ -2,6 +2,7 @@
   "Name": "Terminus Logger",
   "InternalName": "TerminusLogger",
   "Author": "Terminus contributors",
+  "RepoUrl": "https://github.com/terminusxiv/plugins",
   "Punchline": "Exports complete character progression state to a durable, append-only log.",
   "Description": "Terminus Logger records every progression fact the client knows \u2014 per-class levels and current EXP, quest and hunting-log completion, currencies, unlocks, duty state and the chat stream \u2014 as append-only JSONL, one file per character per day. Unlike the client's own chat log, whose file index is positional and restarts every login, nothing is ever overwritten. Works across every character on the install, keyed by content ID.",
   "Tags": [
