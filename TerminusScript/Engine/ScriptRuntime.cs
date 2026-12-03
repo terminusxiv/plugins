@@ -57,6 +57,7 @@ public sealed class ScriptRuntime : IDisposable
     private readonly Dictionary<int, Run> runs = [];
     private readonly Dictionary<string, long> cooldowns = [];
 
+    private readonly string settings;
     private Engine? engine;
     private int generation;
     private int nextRun;
@@ -74,9 +75,11 @@ public sealed class ScriptRuntime : IDisposable
         ScriptLimits limits,
         ActionBudget globalBudget,
         Action<string> log,
-        Action<ScriptFailure> failed)
+        Action<ScriptFailure> failed,
+        string settings = "{}")
     {
         this.source = source;
+        this.settings = settings;
         this.caller = caller;
         this.functions = functions.ToList();
         this.reads = reads.ToList();
@@ -179,6 +182,8 @@ public sealed class ScriptRuntime : IDisposable
             .CancellationToken(stopping.Token)
             .DisableStringCompilation());
         Bind(engine);
+        engine.SetValue("settings", new JsonParser(engine).Parse(settings));
+        engine.Execute("Object.freeze(settings)");
         Turn(() => engine.Execute(source));
     }
 

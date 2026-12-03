@@ -89,7 +89,7 @@ public sealed class Events : IDisposable
     private void OnDutyPop(ContentFinderCondition duty) =>
         raise("duty", new JsonObject { ["what"] = "popped", ["dutyId"] = duty.RowId, ["duty"] = duty.Name.ExtractText() });
 
-    private static string? Job(uint classJob) => Plugin.Sheet<ClassJob>().TryGetRow(classJob, out var row) ? row.Abbreviation.ExtractText() : null;
+    private static string? Job(uint classJob) => Jobs.Key(classJob);
 
     private void OnCondition(ConditionFlag flag, bool value)
     {

@@ -22,11 +22,6 @@ public static unsafe class Actions
         ["Rain Check"] = 30869,
     };
 
-    /// <summary>The attacks a script may use on an enemy: the tanks' ranged openers, and Beastmaster's Capture (10 yalms,
-    /// its only ranged attack usable out of combat), enough to tag a monster someone else pulled. Provoke is left out on
-    /// purpose: it takes the monster from whoever holds it.</summary>
-    private static readonly string[] Attacks = ["Shield Lob", "Tomahawk", "Unmend", "Lightning Shot", "Capture"];
-
     /// <summary>The range check's answer when only facing is wrong. Its text says "Target is not in range", but the game
     /// turns the character to face the target when the action is used (auto-face), so ReAction counts only 566 as out
     /// of range and WrathCombo accepts 0 or 565 (562 is line of sight).</summary>
@@ -40,13 +35,15 @@ public static unsafe class Actions
     private static readonly TimeSpan AlertEvery = TimeSpan.FromSeconds(5);
     private static readonly Dictionary<string, DateTime> lastAlert = [];
 
-    public static IEnumerable<GameFunction> Functions(World world, bool live) =>
+    /// <summary>The functions one script gets. <paramref name="attacks"/> are the actions it may use on an enemy: the
+    /// ones the player picked in its <c>action</c> settings (<see cref="Jobs.Picked"/>), nothing else.</summary>
+    public static IEnumerable<GameFunction> Functions(World world, bool live, IReadOnlySet<uint> attacks) =>
     [
         new("emote", Acts: true, (caller, arguments, _) => OnFramework(() => Emote(caller, world, arguments, live))),
-        new("action", Acts: true, (caller, arguments, _) => OnFramework(() => UseAction(caller, world, arguments, live))),
+        new("action", Acts: true, (caller, arguments, _) => OnFramework(() => UseAction(caller, world, arguments, live, attacks))),
         new("dismount", Acts: true, (caller, _, cancel) => Dismounting.Run(caller, live, cancel)),
         new("alert", Acts: false, (caller, arguments, _) => OnFramework(() => Alert(caller, arguments))),
-        new("inReach", Acts: false, (_, arguments, _) => OnFramework(() => InReach(world, arguments))),
+        new("inReach", Acts: false, (_, arguments, _) => OnFramework(() => InReach(world, arguments, attacks))),
         new("target", Acts: true, (caller, arguments, _) => OnFramework(() => Target(caller, world, arguments, live))),
         new("clearTarget", Acts: true, (caller, _, _) => OnFramework(() => ClearTarget(caller, world, live))),
     ];
@@ -117,12 +114,12 @@ public static unsafe class Actions
     }
 
     /// <summary>With a target, an attack on an enemy (<see cref="Attack"/>); without, one of <see cref="ScriptActions"/>.</summary>
-    private static JsonNode? UseAction(Caller caller, World world, JsonArray arguments, bool live)
+    private static JsonNode? UseAction(Caller caller, World world, JsonArray arguments, bool live, IReadOnlySet<uint> attacks)
     {
-        var name = Text(arguments, 0) ?? throw new ArgumentException("action needs a name");
         if ((arguments.Count > 1 ? arguments[1] as JsonObject : null)?["target"]?.GetValue<string>() is { } target)
-            return Attack(caller, world, name, target, live);
+            return Attack(caller, world, ActionOf(arguments), target, live, attacks);
 
+        var name = Text(arguments, 0) ?? throw new ArgumentException("action needs a name");
         caller.Require(Permission.Social);
         RequireReady();
         if (!ScriptActions.TryGetValue(name, out var id))
@@ -143,19 +140,17 @@ public static unsafe class Actions
         return null;
     }
 
-    /// <summary>One of <see cref="Attacks"/> on an enemy, checked as the game would: its status for that target
+    /// <summary>An action picked for this script on an enemy, checked as the game would: its status for that target
     /// (job, cooldown, mounted…), then range and line of sight (facing aside), each refusal in the game's own words; then
     /// used on it as its hotbar button would, when the script is live.</summary>
-    private static JsonNode? Attack(Caller caller, World world, string name, string target, bool live)
+    private static JsonNode? Attack(Caller caller, World world, uint id, string target, bool live, IReadOnlySet<uint> attacks)
     {
         caller.Require(Permission.Combat);
         if (World.Away) throw new InvalidOperationException("the character is away (no character, cutscene or zoning)");
-        if (!Attacks.Contains(name, StringComparer.OrdinalIgnoreCase))
-            throw new ArgumentException($"{name} is not an attack scripts may use; only {string.Join(", ", Attacks)}");
+        var name = Picked(id, attacks);
         var enemy = world.Enemies.FirstOrDefault(near => near.Id == target) ?? throw new ArgumentException($"enemy {target} is not nearby");
         var thing = Plugin.Objects.SearchById(enemy.GameObjectId);
         if (thing is null || thing.IsDead) throw new InvalidOperationException($"{enemy.Name} {enemy.Id} is gone");
-        var id = ActionRow(name)?.RowId ?? throw new InvalidOperationException($"the game has no action called {name}");
 
         var status = ActionManager.Instance()->GetActionStatus(ActionType.Action, id, enemy.GameObjectId);
         if (status != 0) throw Refusal(status);
@@ -175,22 +170,35 @@ public static unsafe class Actions
         return null;
     }
 
+    /// <summary>The action a script names, by row id (as <c>action</c> settings give it) or by name in the client's
+    /// language.</summary>
+    private static uint ActionOf(JsonArray arguments) => arguments.Count > 0 && arguments[0] is JsonValue value
+        ? value.TryGetValue<double>(out var id) && id >= 1 && id == Math.Floor(id) ? (uint)id
+        : value.TryGetValue<string>(out var name) ? ActionRow(name)?.RowId ?? throw new ArgumentException($"the game has no action called {name}")
+        : throw new ArgumentException("an action is a row id or a name")
+        : throw new ArgumentException("an action is a row id or a name");
+
+    /// <summary>The action's name in the client's language, once it is known to be one the player picked.</summary>
+    private static string Picked(uint id, IReadOnlySet<uint> attacks)
+    {
+        var name = Plugin.Sheet<Lumina.Excel.Sheets.Action>().TryGetRow(id, out var row) ? row.Name.ExtractText() : $"action {id}";
+        return attacks.Contains(id) ? name : throw new ArgumentException($"{name} is not an attack the player picked for this script in /tscript");
+    }
+
     /// <summary>The game's range and line-of-sight check of an action from the character to a target: 0 when in reach,
     /// <see cref="NotFacing"/> when only facing is wrong, else the refusal's LogMessage row.</summary>
     private static uint Reach(uint action, IGameObject thing) => ActionManager.GetActionInRangeOrLoS(action,
         (FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)Plugin.Objects.LocalPlayer!.Address,
         (FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)thing.Address);
 
-    /// <summary>Whether one of <see cref="Attacks"/> would reach an enemy from here, by the same range and line-of-sight
-    /// check the attack makes, facing aside; nothing else (mounted, cooldown) is asked. False when the enemy is not
-    /// nearby, dead or gone. Changes nothing, so it needs no permission and spends no budget.</summary>
-    private static JsonNode? InReach(World world, JsonArray arguments)
+    /// <summary>Whether an action picked for this script would reach an enemy from here, by the same range and
+    /// line-of-sight check the attack makes, facing aside; nothing else (mounted, cooldown) is asked. False when the
+    /// enemy is not nearby, dead or gone. Changes nothing, so it needs no permission and spends no budget.</summary>
+    private static JsonNode? InReach(World world, JsonArray arguments, IReadOnlySet<uint> attacks)
     {
-        var name = Text(arguments, 0) ?? throw new ArgumentException("inReach needs an action name and an enemy id");
-        var target = Text(arguments, 1) ?? throw new ArgumentException("inReach needs an action name and an enemy id");
-        if (!Attacks.Contains(name, StringComparer.OrdinalIgnoreCase))
-            throw new ArgumentException($"{name} is not an attack scripts may use; only {string.Join(", ", Attacks)}");
-        var id = ActionRow(name)?.RowId ?? throw new InvalidOperationException($"the game has no action called {name}");
+        var id = ActionOf(arguments);
+        var target = Text(arguments, 1) ?? throw new ArgumentException("inReach needs an action and an enemy id");
+        Picked(id, attacks);
         if (World.Away || world.Enemies.FirstOrDefault(near => near.Id == target) is not { } enemy) return false;
         if (Plugin.Objects.SearchById(enemy.GameObjectId) is not { IsDead: false } thing) return false;
         return Reach(id, thing) is 0 or NotFacing;

@@ -68,7 +68,7 @@ if (args.Length > 0)
         var pulled = Sprite();
         pulled["started"] = true;
         probe.Runtime.Raise("enemy_combat", pulled);
-        await Task.Delay(1200);
+        await Task.Delay(5800);
         spriteDistance = 10;
         await Task.Delay(1000);
         targeted = null;
@@ -354,6 +354,62 @@ var checks = new List<(string Name, Func<Task<string?>> Run)>
             File.Delete(path);
         }
     }),
+    ("settings: meta reads each type, with the key as the default label", () => Pure(() =>
+    {
+        var meta = Meta.Read("""
+            meta({ name: "s", settings: {
+              on: { type: "bool", default: true },
+              every: { label: "Every (s)", type: "number", default: 5, min: 1, max: 60, whole: true },
+              offset: { type: "number", default: -2.5 },
+              greeting: { type: "text", default: "hi", description: "said first" },
+              mood: { type: "choice", choices: ["calm", "busy"], default: "busy" },
+            } });
+            """);
+        var s = meta.Settings;
+        return s.Count == 5 && s[0] is { Key: "on", Label: "on", Type: "bool" } && s[1] is { Label: "Every (s)", Min: 1, Max: 60, Whole: true }
+            && s[2].Default.GetValue<double>() == -2.5 && s[3].Description == "said first" && s[4].Choices is ["calm", "busy"]
+            ? null : $"read {string.Join("; ", s)}";
+    })),
+    ("settings: meta refuses an unknown type", () => Refuses("""meta({ name: "a", settings: { x: { type: "colour", default: "red" } } });""")),
+    ("settings: meta refuses a missing default", () => Refuses("""meta({ name: "a", settings: { x: { type: "bool" } } });""")),
+    ("settings: meta refuses a default out of range", () => Refuses("""meta({ name: "a", settings: { x: { type: "number", default: 0, min: 1 } } });""")),
+    ("settings: meta refuses a fraction where a whole number is asked", () => Refuses("""meta({ name: "a", settings: { x: { type: "number", default: 1.5, whole: true } } });""")),
+    ("settings: meta refuses a choice default not among the choices", () => Refuses("""meta({ name: "a", settings: { x: { type: "choice", choices: ["a"], default: "b" } } });""")),
+    ("settings: a sound is a whole number from 1 to 16", () => Pure(() =>
+    {
+        var sound = Meta.Read("""meta({ name: "a", settings: { s: { type: "sound", default: 6 } } });""").Settings[0];
+        return sound.Accept(16) is not null && sound.Accept(0) is null && sound.Accept(17) is null && sound.Accept(2.5) is null ? null : "accepted a wrong sound";
+    })),
+    ("settings: meta refuses a sound out of 1 to 16", () => Refuses("""meta({ name: "a", settings: { s: { type: "sound", default: 17 } } });""")),
+    ("settings: an action per job reads row ids keyed by job, and refuses anything else", () => Pure(() =>
+    {
+        var opener = Meta.Read("""meta({ name: "a", settings: { o: { type: "action", perJob: true, default: { PLD: 24, BST: 44880 } } } });""").Settings[0];
+        var none = Meta.Read("""meta({ name: "a", settings: { o: { type: "action", perJob: true } } });""").Settings[0];
+        return opener.Default.ToJsonString() == """{"PLD":24,"BST":44880}""" && none.Default.ToJsonString() == "{}"
+            && opener.Accept(JsonNode.Parse("""{"WAR":46}""")) is not null
+            && opener.Accept(JsonNode.Parse("""{"war":46}""")) is null && opener.Accept(JsonNode.Parse("""{"WAR":4.5}""")) is null
+            && opener.Accept(JsonNode.Parse("46")) is null
+            ? null : $"default {opener.Default.ToJsonString()}";
+    })),
+    ("settings: meta refuses an action that is not per job", () => Refuses("""meta({ name: "a", settings: { o: { type: "action", default: { PLD: 24 } } } });""")),
+    ("settings: meta refuses perJob on anything but an action", () => Refuses("""meta({ name: "a", settings: { o: { type: "number", perJob: true, default: 1 } } });""")),
+    ("settings: meta refuses bounds on a text", () => Refuses("""meta({ name: "a", settings: { x: { type: "text", default: "", max: 3 } } });""")),
+    ("settings: a stored value that still fits wins, one that no longer fits reads as the default", () => Pure(() =>
+    {
+        var meta = Meta.Read("""meta({ name: "a", settings: { n: { type: "number", default: 5, max: 10 }, c: { type: "choice", choices: ["x", "y"], default: "x" }, b: { type: "bool", default: false } } });""");
+        var values = Setting.Resolve(meta.Settings, new Dictionary<string, string> { ["n"] = "7", ["c"] = "\"gone\"", ["b"] = "not json" });
+        return values.ToJsonString() == """{"n":7,"c":"x","b":false}""" ? null : values.ToJsonString();
+    })),
+    ("settings: the script reads them from a frozen settings object", async () =>
+    {
+        using var probe = Probe.Start("""
+            meta({ name: "a", settings: { n: { type: "number", default: 5 } } });
+            log(`n=${settings.n}`);
+            try { settings.n = 1; } catch (e) { log("frozen"); }
+            """, settings: """{"n":8}""");
+        await probe.Until(() => probe.Logs.Count >= 2, "two lines");
+        return probe.Logs is ["n=8", "frozen"] ? null : string.Join(" | ", probe.Logs);
+    }),
     ("data: long log lines are cut", async () =>
     {
         using var probe = Probe.Start("""meta({ name: "chatty" }); log("y".repeat(10000));""");
@@ -442,7 +498,8 @@ sealed class Probe : IDisposable
         GameFunction[]? functions = null,
         string? storePath = null,
         GameRead[]? reads = null,
-        Func<string>? state = null)
+        Func<string>? state = null,
+        string? settings = null)
     {
         var meta = Meta.Read(source);
         var probe = new Probe(storePath is null ? Path.Combine(Path.GetTempPath(), $"terminusscript-check-{Guid.NewGuid():N}.json") : null);
@@ -452,7 +509,8 @@ sealed class Probe : IDisposable
             new ScriptStore(storePath ?? probe.temporaryStore!, 500_000),
             limits ?? new ScriptLimits(), new ActionBudget(1000),
             line => { lock (probe.Logs) probe.Logs.Add(line); },
-            failure => { lock (probe.Failures) probe.Failures.Add(failure); });
+            failure => { lock (probe.Failures) probe.Failures.Add(failure); },
+            settings ?? Setting.Resolve(meta.Settings, new Dictionary<string, string>()).ToJsonString());
         probe.Runtime.Start();
         return probe;
     }

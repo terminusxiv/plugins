@@ -146,6 +146,23 @@ public sealed class Scripts : IDisposable
         Restart(entry);
     }
 
+    /// <summary>Sets one of the script's settings, or with null goes back to its default, and restarts the script.</summary>
+    public void SetValue(Entry entry, string key, System.Text.Json.Nodes.JsonNode? value)
+    {
+        var settings = Settings(entry);
+        if (value is null) settings.Values.Remove(key);
+        else settings.Values[key] = value.ToJsonString();
+        config.Save();
+        Restart(entry);
+    }
+
+    public void ResetValues(Entry entry)
+    {
+        Settings(entry).Values.Clear();
+        config.Save();
+        Restart(entry);
+    }
+
     public void SetStopped(bool stopped)
     {
         config.Stopped = stopped;
@@ -195,11 +212,14 @@ public sealed class Scripts : IDisposable
             Path.Combine(Plugin.PluginInterface.GetPluginConfigDirectory(), "data", Plugin.PlayerState.ContentId.ToString(), entry.File + ".json"),
             1_000_000);
         entry.Failures.Clear();
+        var values = Setting.Resolve(meta.Settings, settings.Values);
         entry.Runtime = new ScriptRuntime(
-            entry.Source!, meta, caller, Actions.Functions(world, settings.Live), Actions.Reads(world, meta.Radius), () => world.StateJson,
+            entry.Source!, meta, caller, Actions.Functions(world, settings.Live, Jobs.Picked(meta.Settings, values)), Actions.Reads(world, meta.Radius),
+            () => world.StateJson,
             store, new ScriptLimits(), globalBudget,
             line => Log(entry, line, toChat: true),
-            failure => Failed(entry, failure));
+            failure => Failed(entry, failure),
+            values.ToJsonString());
         entry.Sight = new Sight(meta.Radius);
         entry.Runtime.Start();
     }

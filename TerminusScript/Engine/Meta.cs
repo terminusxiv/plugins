@@ -8,7 +8,8 @@ public sealed record Meta(
     string Description,
     IReadOnlyDictionary<Permission, string> Permissions,
     int ActsPerMinute,
-    double Radius)
+    double Radius,
+    IReadOnlyList<Setting> Settings)
 {
     public const int DefaultActsPerMinute = 6;
 
@@ -29,6 +30,7 @@ public sealed record Meta(
         var permissions = new Dictionary<Permission, string>();
         var actsPerMinute = DefaultActsPerMinute;
         var radius = DefaultRadius;
+        IReadOnlyList<Setting> settings = [];
         foreach (var field in fields.Properties)
         {
             if (field is not Property { Computed: false } property) throw new FormatException("meta fields must be plain");
@@ -53,6 +55,11 @@ public sealed record Meta(
                         permissions[permission] = Text(reason.Value, $"the reason for {key}");
                     }
                     break;
+                case "settings":
+                    settings = property.Value is ObjectExpression declared
+                        ? Setting.Read(declared)
+                        : throw new FormatException("meta.settings must be an object literal");
+                    break;
                 case var other: throw new FormatException($"unknown meta field {other}");
             }
         }
@@ -62,17 +69,18 @@ public sealed record Meta(
             description ?? "",
             permissions,
             actsPerMinute,
-            radius);
+            radius,
+            settings);
     }
 
-    private static string KeyOf(Property property) => property.Key switch
+    internal static string KeyOf(Property property) => property.Key switch
     {
         Identifier identifier => identifier.Name,
         StringLiteral literal => literal.Value,
         _ => throw new FormatException("meta keys must be names or strings"),
     };
 
-    private static string Text(Node value, string what) =>
+    internal static string Text(Node value, string what) =>
         value is StringLiteral literal ? literal.Value : throw new FormatException($"{what} must be a string literal");
 
     private static int Count(Node value, string what) =>

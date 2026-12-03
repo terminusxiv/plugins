@@ -122,7 +122,7 @@ public sealed unsafe class World
             ["loggedIn"] = true,
             ["territoryId"] = territory,
             ["territory"] = Plugin.Sheet<TerritoryType>().TryGetRow(territory, out var row) ? row.PlaceName.Value.Name.ExtractText() : null,
-            ["job"] = me.ClassJob.ValueNullable?.Abbreviation.ExtractText(),
+            ["job"] = Jobs.Key(me.ClassJob.RowId),
             ["weather"] = WeatherName(weather),
             ["eorzeaHour"] = eorzeaHour,
             ["inCombat"] = Plugin.Condition[ConditionFlag.InCombat],

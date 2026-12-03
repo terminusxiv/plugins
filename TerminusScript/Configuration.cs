@@ -29,4 +29,8 @@ public sealed class ScriptSettings
     public bool DisabledForFailures { get; set; }
 
     public bool Live { get; set; }
+
+    /// <summary>The values the player set for the script's <c>meta.settings</c>, each as JSON text; a key not here, or
+    /// a value that no longer fits, reads as the default.</summary>
+    public Dictionary<string, string> Values { get; set; } = [];
 }
