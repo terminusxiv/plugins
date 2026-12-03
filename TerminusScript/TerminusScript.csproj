@@ -3,7 +3,7 @@
        target framework, DalamudPackager, and DALAMUD_HOME resolution. Only the
        two opinionated language settings are ours. -->
   <PropertyGroup>
-    <Version>0.2.1</Version>
+    <Version>0.2.2</Version>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
