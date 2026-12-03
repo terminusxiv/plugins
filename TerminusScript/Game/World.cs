@@ -35,6 +35,9 @@ public sealed unsafe class World
     private Vector3 myStillAt;
     private long myStillSince;
     private bool meMoving;
+
+    /// <summary>Whether I have moved within the last second, as <c>state.moving</c> says.</summary>
+    public bool MeMoving => meMoving;
     private ushort ornament;
     private bool? covered;
 

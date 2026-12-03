@@ -26,6 +26,7 @@ if (args.Length > 0)
         var players = new GameRead("players", _ => new JsonArray(Player(meMoving: false)));
         var fighting = false;
         var spriteDistance = 3.6;
+        var mounted = true;
         string? targeted = null;
         JsonObject Sprite() => new() { ["id"] = "e400012ab", ["name"] = "Lightning Sprite", ["nameId"] = 135, ["baseId"] = 118, ["rank"] = null, ["level"] = 14, ["distance"] = spriteDistance, ["hitbox"] = 0.5, ["hp"] = fighting ? 80.0 : 100.0, ["inCombat"] = fighting, ["targetable"] = true };
         var enemies = new GameRead("enemies", _ => new JsonArray(Sprite()));
@@ -53,8 +54,15 @@ if (args.Length > 0)
             return Task.FromResult<JsonNode?>(null);
         });
         using var probe = Probe.Start(File.ReadAllText(path), grants: [.. meta.Permissions.Keys],
-            functions: [emote, target, Fake("action", Permission.Combat), Fake("dismount", Permission.Movement, true), Fake("alert", null, true), inReach, clearTarget],
-            reads: [players, enemies, currentTarget, range], state: () => limsa);
+            functions: [emote, target, Fake("action", Permission.Combat), new GameFunction("dismount", true, (caller, _, _) =>
+            {
+                caller.Require(Permission.Movement);
+                Console.WriteLine($"  would dismount{(mounted ? "" : " (not mounted)")}");
+                var was = mounted;
+                mounted = false;
+                return Task.FromResult<JsonNode?>(was);
+            }), Fake("alert", null, true), inReach, clearTarget],
+            reads: [players, enemies, currentTarget, range], state: () => limsa.Replace("\"mounted\":true", $"\"mounted\":{(mounted ? "true" : "false")}"));
         probe.Runtime.Raise("player_near", new JsonObject { ["id"] = "p0123456789ab", ["distance"] = 8.0, ["inFrontOfMe"] = false, ["moving"] = true, ["meMoving"] = true });
         Console.WriteLine("  they stop in front of me while I walk, then I stop");
         probe.Runtime.Raise("player_stopped", Player(meMoving: true));

@@ -41,7 +41,7 @@ public static unsafe class Actions
     [
         new("emote", Acts: true, (caller, arguments, _) => OnFramework(() => Emote(caller, world, arguments, live))),
         new("action", Acts: true, (caller, arguments, _) => OnFramework(() => UseAction(caller, world, arguments, live, attacks))),
-        new("dismount", Acts: true, (caller, _, cancel) => Dismounting.Run(caller, live, cancel)),
+        new("dismount", Acts: true, (caller, _, cancel) => Dismounting.Run(caller, world, live, cancel)),
         new("alert", Acts: false, (caller, arguments, _) => OnFramework(() => Alert(caller, arguments))),
         new("inReach", Acts: false, (_, arguments, _) => OnFramework(() => InReach(world, arguments, attacks))),
         new("target", Acts: true, (caller, arguments, _) => OnFramework(() => Target(caller, world, arguments, live))),
@@ -224,7 +224,11 @@ public static unsafe class Actions
         var sound = (arguments.Count > 1 ? arguments[1] as JsonObject : null)?["sound"]?.GetValue<int>() ?? 1;
         if (sound is < 1 or > 16) throw new ArgumentException("alert's sound is 1 to 16, as <se.1> to <se.16>");
         var now = DateTime.UtcNow;
-        if (lastAlert.TryGetValue(caller.Name, out var last) && now - last < AlertEvery) return false;
+        if (lastAlert.TryGetValue(caller.Name, out var last) && now - last < AlertEvery)
+        {
+            Plugin.Log.Information($"[{caller.Name}] alert held back (one per {AlertEvery.TotalSeconds:0} s): {text}");
+            return false;
+        }
         lastAlert[caller.Name] = now;
         Plugin.Log.Information($"[{caller.Name}] alert: {text}");
         Plugin.Echo(text, caller.Name);
@@ -325,35 +329,42 @@ public static class Dismounting
 
     /// <summary>Gets off the mount, as the game's own dismount (general action 23): in the air the same action lands first,
     /// then a second one dismounts, as Questionable's LandExecutor and its unmount do. Resolves true once off the mount,
-    /// false when not mounted; gives up after 15 s. A dry run says what it would do.</summary>
-    public static async Task<JsonNode?> Run(Caller caller, bool live, CancellationToken cancel)
+    /// false when it did not dismount: not mounted, or I am moving, since it never presses while I steer and the script
+    /// asks again once I stand still. While the game says not now (mid-jump…) it waits and presses as soon as it may,
+    /// for up to 15 s, then fails with the game's last refusal. A dry run says what it would do, or why the game
+    /// refuses now.</summary>
+    public static async Task<JsonNode?> Run(Caller caller, World world, bool live, CancellationToken cancel)
     {
         var mounted = await Plugin.Framework.RunOnFrameworkThread(() =>
         {
             caller.Require(Permission.Movement);
             if (World.Away) throw new InvalidOperationException("the character is away (no character, cutscene or zoning)");
             if (!Plugin.Condition[ConditionFlag.Mounted]) return false;
+            if (live) return true;
             var status = Actions.DismountStatus();
             if (status != 0) throw Actions.RefusalOf(status);
-            if (!live) Actions.DryRunOf(caller, Plugin.Condition[ConditionFlag.InFlight] ? "would land and dismount" : "would dismount");
+            Actions.DryRunOf(caller, Plugin.Condition[ConditionFlag.InFlight] ? "would land and dismount" : "would dismount");
             return true;
         });
         if (!mounted || !live) return mounted;
 
         var until = DateTime.UtcNow + Within;
         var pressedFlying = false;
+        uint refusal = 0;
         while (DateTime.UtcNow < until)
         {
-            var off = await Plugin.Framework.RunOnFrameworkThread(() =>
+            var off = await Plugin.Framework.RunOnFrameworkThread<bool?>(() =>
             {
                 if (!Plugin.Condition[ConditionFlag.Mounted]) return true;
+                if (world.MeMoving) return null;
                 var flying = Plugin.Condition[ConditionFlag.InFlight];
                 if (flying && pressedFlying) return false;
-                if (Actions.DismountStatus() == 0 && Actions.PressDismount())
-                    pressedFlying = flying;
+                refusal = Actions.DismountStatus();
+                if (refusal == 0 && Actions.PressDismount()) pressedFlying = flying;
                 return false;
             });
-            if (off)
+            if (off is null) return false;
+            if (off.Value)
             {
                 Actions.DoneOf(caller, "dismounted");
                 return true;
@@ -362,6 +373,6 @@ public static class Dismounting
             await Task.Delay(Step, cancel);
         }
 
-        throw new InvalidOperationException($"still mounted after {Within.TotalSeconds:0} s");
+        throw refusal != 0 ? Actions.RefusalOf(refusal) : new InvalidOperationException($"still mounted after {Within.TotalSeconds:0} s");
     }
 }
