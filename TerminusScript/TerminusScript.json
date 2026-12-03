@@ -1,0 +1,13 @@
+{
+  "Name": "Terminus Script",
+  "InternalName": "TerminusScript",
+  "Author": "Terminus contributors",
+  "RepoUrl": "https://github.com/terminusxiv/plugins",
+  "Punchline": "Runs small JavaScript scripts that react to the game, each only with the permissions you grant it.",
+  "Description": "Terminus Script runs JavaScript scripts placed in its scripts folder. Scripts react to events (players and enemies nearby, emotes, weather, zone, chat, combat) and keep their own data. Each script declares the permissions it needs with a reason, and you grant them one by one in /tscript. A script's actions are dry runs, written to your chat log, until you switch that script to Live. Scripts cannot send chat.",
+  "Tags": [
+    "scripting",
+    "automation"
+  ],
+  "AcceptsFeedback": false
+}

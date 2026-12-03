@@ -113,3 +113,4 @@ that dalamud-distrib's `apiN/` folders do **not** track Dalamud major versions
 | Plugin | Status | What it does |
 |---|---|---|
 | [TerminusLogger](TerminusLogger/) | **loads in-game** | Exports character progression state — per-class levels and banked EXP, quest and hunting-log completion, currencies, duty state, chat — as append-only JSONL, one file per character per day. Design in `../progress_tracking/PLUGIN.md`. |
+| [TerminusScript](TerminusScript/) | **loads in-game** | Runs small JavaScript scripts that react to the game — players and enemies nearby, emotes, weather, zone, combat — each only with the permissions you grant it in `/tscript`. A script's actions are dry runs until you switch it to Live. |
